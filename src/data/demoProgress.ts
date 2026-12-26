@@ -1,0 +1,363 @@
+import { PROGRESS_SCHEMA_VERSION, getTodayKey } from '../hooks/useProgress';
+import type {
+  ActivityLog,
+  ChallengeCategory,
+  ChallengeProgress,
+  ProgressState,
+  ProjectProgress,
+  TopicProgress,
+} from '../types';
+import { CHALLENGES } from './challenges';
+import { CURRICULUM_PHASES } from './curriculum';
+import { CAPSTONE_PROJECTS } from './projects';
+
+const PHASE_1_NOTES: readonly string[] = [
+  'Repasé Critical Rendering Path y confirmé en DevTools cómo evitar forced reflow leyendo layout antes de escribir estilos.',
+  'Validé formularios con Constraint Validation API y probé navegación completa con teclado y atributos ARIA.',
+  'Dominé la especificidad con @layer y resolví dashboards sin overflow usando minmax(0, 1fr) y subgrid.',
+  'Implementé tipografía fluida con clamp() y tarjetas adaptativas reales mediante Container Queries (@container).',
+];
+
+const PHASE_2_MASTERED_NOTES: readonly string[] = [
+  'Practiqué closures, alcance léxico y enlaces de this comparando funciones flecha, call, apply y bind.',
+  'Sustituí listeners individuales por delegación de eventos en contenedores y persistí estado serializado con validación.',
+];
+
+const PHASE_2_STUDYING_NOTE =
+  'Diferenciando ejecución entre Call Stack, microtasks de Promises y macrotasks de setTimeout. Pendiente completar el manejo de cancelación con AbortController.';
+
+const PHASE_3_STUDYING_NOTE =
+  'Aplicando heurísticas de Nielsen a flujos de formularios y revisando contrastes WCAG AA en ambos temas (claro y oscuro).';
+
+const PHASE_4_STUDYING_NOTE =
+  'Consolidando genéricos y narrowing con discriminated unions antes de pasar al módulo de hooks avanzados.';
+
+const PHASE_5_GIT_NOTE =
+  'Flujo con ramas por feature, Conventional Commits, Pull Requests con checklist de revisión y resolución limpia de conflictos con rebase interactivo.';
+
+const SOLVED_CHALLENGE_NOTES: readonly string[] = [
+  'Delegación resuelta con closest() y verificación de pertenencia al tbody para ignorar clics fuera de las acciones.',
+  'Implementado debounce manual con cleanup del temporizador y abort() de peticiones previas para evitar race conditions.',
+  'Layout fluido sin scroll horizontal agregando min-width: 0 en los tracks y contenido flexible de CSS Grid.',
+  'Corregido el stale closure usando actualización funcional de estado y una referencia sincronizada cuando corresponde.',
+  'Componente genérico tipado con <T> e inferencia estricta para evitar any y mantener autocompletado en onChange.',
+];
+
+const IN_PROGRESS_CHALLENGE_NOTES: readonly {
+  revealedHints: number;
+  note: string;
+}[] = [
+  {
+    revealedHints: 1,
+    note: 'Revisando la serialización determinista de claves y la expiración perezosa al consultar el caché.',
+  },
+  {
+    revealedHints: 2,
+    note: 'Ya tracé el orden entre Call Stack, microtasks y macrotasks; falta comprobar el caso con async/await anidados.',
+  },
+];
+
+// Patrón de actividad para las últimas 16 semanas (días hacia atrás desde hoy).
+// Días 0..7 forman una racha activa exacta de 8 días consecutivos; el día 8 queda vacío.
+const RECENT_STREAK_COUNTS: readonly [daysAgo: number, count: number][] = [
+  [0, 4],
+  [1, 3],
+  [2, 5],
+  [3, 2],
+  [4, 4],
+  [5, 3],
+  [6, 1],
+  [7, 2],
+];
+
+const HISTORICAL_ACTIVITY: readonly [daysAgo: number, count: number][] = [
+  [10, 2],
+  [11, 4],
+  [12, 3],
+  [14, 1],
+  [16, 3],
+  [17, 5],
+  [18, 2],
+  [20, 2],
+  [22, 4],
+  [23, 3],
+  [25, 1],
+  [27, 2],
+  [28, 3],
+  [29, 4],
+  [31, 2],
+  [33, 5],
+  [34, 3],
+  [36, 1],
+  [38, 2],
+  [40, 4],
+  [41, 2],
+  [43, 3],
+  [45, 2],
+  [46, 5],
+  [48, 1],
+  [50, 3],
+  [52, 2],
+  [53, 4],
+  [55, 2],
+  [57, 3],
+  [59, 1],
+  [61, 4],
+  [62, 2],
+  [64, 3],
+  [67, 2],
+  [69, 4],
+  [70, 5],
+  [72, 1],
+  [74, 3],
+  [76, 2],
+  [79, 4],
+  [81, 2],
+  [83, 3],
+  [85, 1],
+  [88, 2],
+  [90, 4],
+  [92, 3],
+  [95, 2],
+  [97, 5],
+  [99, 1],
+  [102, 3],
+  [104, 2],
+  [106, 4],
+  [109, 2],
+];
+
+function createOffsetDate(referenceDate: Date, daysAgo: number): Date {
+  return new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate() - daysAgo,
+  );
+}
+
+function createOffsetIso(referenceDate: Date, daysAgo: number): string {
+  const date = createOffsetDate(referenceDate, daysAgo);
+  date.setHours(18, 30, 0, 0);
+  return date.toISOString();
+}
+
+export function createDemoProgressState(
+  referenceDate: Date = new Date(),
+): ProgressState {
+  const topics: Record<string, TopicProgress> = {};
+  const challenges: Record<string, ChallengeProgress> = {};
+  const projects: Record<string, ProjectProgress> = {};
+  const activity: ActivityLog = {};
+
+  // Fase 1: 100% dominada
+  const phase1 = CURRICULUM_PHASES[0];
+  if (phase1) {
+    phase1.topics.forEach((topic, index) => {
+      topics[topic.id] = {
+        status: 'mastered',
+        completedSubSkills: topic.subSkills.map((sub) => sub.id),
+        notes: PHASE_1_NOTES[index] ?? `Tema dominado: ${topic.title}.`,
+        updatedAt: createOffsetIso(referenceDate, 28 - index * 3),
+      };
+    });
+  }
+
+  // Fase 2: primeros 2 dominados, 3.º en estudio (3 sub-habilidades), 4.º pendiente
+  const phase2 = CURRICULUM_PHASES[1];
+  if (phase2) {
+    phase2.topics.forEach((topic, index) => {
+      if (index < 2) {
+        topics[topic.id] = {
+          status: 'mastered',
+          completedSubSkills: topic.subSkills.map((sub) => sub.id),
+          notes:
+            PHASE_2_MASTERED_NOTES[index] ?? `Tema dominado: ${topic.title}.`,
+          updatedAt: createOffsetIso(referenceDate, 14 - index * 4),
+        };
+      } else if (index === 2) {
+        topics[topic.id] = {
+          status: 'studying',
+          completedSubSkills: topic.subSkills.slice(0, 3).map((sub) => sub.id),
+          notes: PHASE_2_STUDYING_NOTE,
+          updatedAt: createOffsetIso(referenceDate, 1),
+        };
+      } else {
+        topics[topic.id] = {
+          status: 'pending',
+          completedSubSkills: [],
+          notes: '',
+          updatedAt: createOffsetIso(referenceDate, 12),
+        };
+      }
+    });
+  }
+
+  // Fase 3: 1.º en estudio con 2 sub-habilidades; resto pendiente
+  const phase3 = CURRICULUM_PHASES[2];
+  if (phase3) {
+    phase3.topics.forEach((topic, index) => {
+      if (index === 0) {
+        topics[topic.id] = {
+          status: 'studying',
+          completedSubSkills: topic.subSkills.slice(0, 2).map((sub) => sub.id),
+          notes: PHASE_3_STUDYING_NOTE,
+          updatedAt: createOffsetIso(referenceDate, 2),
+        };
+      } else {
+        topics[topic.id] = {
+          status: 'pending',
+          completedSubSkills: [],
+          notes: '',
+          updatedAt: createOffsetIso(referenceDate, 20),
+        };
+      }
+    });
+  }
+
+  // Fase 4: 1.º en estudio con 1 sub-habilidad; resto pendiente
+  const phase4 = CURRICULUM_PHASES[3];
+  if (phase4) {
+    phase4.topics.forEach((topic, index) => {
+      if (index === 0) {
+        topics[topic.id] = {
+          status: 'studying',
+          completedSubSkills: topic.subSkills.slice(0, 1).map((sub) => sub.id),
+          notes: PHASE_4_STUDYING_NOTE,
+          updatedAt: createOffsetIso(referenceDate, 3),
+        };
+      } else {
+        topics[topic.id] = {
+          status: 'pending',
+          completedSubSkills: [],
+          notes: '',
+          updatedAt: createOffsetIso(referenceDate, 24),
+        };
+      }
+    });
+  }
+
+  // Fase 5: 1.º tema (p5-git-workflow) dominado para activar los 5 ejes del radar
+  const phase5 = CURRICULUM_PHASES[4];
+  if (phase5) {
+    phase5.topics.forEach((topic, index) => {
+      if (index === 0) {
+        topics[topic.id] = {
+          status: 'mastered',
+          completedSubSkills: topic.subSkills.map((sub) => sub.id),
+          notes: PHASE_5_GIT_NOTE,
+          updatedAt: createOffsetIso(referenceDate, 5),
+        };
+      } else {
+        topics[topic.id] = {
+          status: 'pending',
+          completedSubSkills: [],
+          notes: '',
+          updatedAt: createOffsetIso(referenceDate, 30),
+        };
+      }
+    });
+  }
+
+  // Retos: 5 resueltos repartidos entre las 4 categorías + 2 en progreso con pistas
+  const categoriesOrder: readonly ChallengeCategory[] = [
+    'vanilla-js',
+    'css-layout',
+    'debugging',
+    'react-ts',
+  ];
+
+  const byCategory = new Map<ChallengeCategory, typeof CHALLENGES>();
+  for (const category of categoriesOrder) {
+    byCategory.set(
+      category,
+      CHALLENGES.filter((challenge) => challenge.category === category),
+    );
+  }
+
+  const solvedChallenges = [
+    ...(byCategory.get('vanilla-js')?.slice(0, 2) ?? []),
+    ...(byCategory.get('css-layout')?.slice(0, 1) ?? []),
+    ...(byCategory.get('debugging')?.slice(0, 1) ?? []),
+    ...(byCategory.get('react-ts')?.slice(0, 1) ?? []),
+  ];
+
+  const solvedIds = new Set<string>();
+  solvedChallenges.forEach((challenge, index) => {
+    solvedIds.add(challenge.id);
+    challenges[challenge.id] = {
+      solved: true,
+      revealedHints: index % 2 === 0 ? 0 : 1,
+      checkedItems: challenge.checklist.map((item) => item.id),
+      notes:
+        SOLVED_CHALLENGE_NOTES[index] ??
+        `Reto completado y verificado: ${challenge.title}.`,
+      solvedAt: createOffsetIso(referenceDate, 15 - index * 2),
+    };
+  });
+
+  const inProgressCandidates = CHALLENGES.filter(
+    (challenge) => !solvedIds.has(challenge.id),
+  );
+  const inProgressChallenges = [
+    inProgressCandidates.find((c) => c.category === 'vanilla-js'),
+    inProgressCandidates.find((c) => c.category === 'debugging'),
+  ].filter((c): c is NonNullable<typeof c> => c !== undefined);
+
+  inProgressChallenges.forEach((challenge, index) => {
+    const config = IN_PROGRESS_CHALLENGE_NOTES[index];
+    challenges[challenge.id] = {
+      solved: false,
+      revealedHints: config?.revealedHints ?? 1,
+      checkedItems: challenge.checklist.slice(0, 1).map((item) => item.id),
+      notes: config?.note ?? 'En progreso, probando casos borde.',
+    };
+  });
+
+  // Proyectos: Proyecto 1 completo (+2 bonus) y Proyecto 2 al ~60% de rúbrica
+  const project1 = CAPSTONE_PROJECTS[0];
+  if (project1) {
+    projects[project1.id] = {
+      completedRubric: project1.rubric.map((item) => item.id),
+      completedBonus: project1.bonusChallenges.slice(0, 2).map((b) => b.id),
+      repoUrl: 'https://github.com/demonid/ldsw-p1-editorial',
+      liveUrl: 'https://demonid.github.io/ldsw-p1-editorial/',
+      notes:
+        'Desplegado con HTML5 semántico, Grid/Container Queries y validación completa de accesibilidad por teclado.',
+      updatedAt: createOffsetIso(referenceDate, 11),
+    };
+  }
+
+  const project2 = CAPSTONE_PROJECTS[1];
+  if (project2) {
+    const completedCount = Math.max(
+      1,
+      Math.round(project2.rubric.length * 0.6),
+    );
+    projects[project2.id] = {
+      completedRubric: project2.rubric
+        .slice(0, completedCount)
+        .map((item) => item.id),
+      completedBonus: [],
+      repoUrl: 'https://github.com/demonid/ldsw-p2-kanban',
+      liveUrl: '',
+      notes:
+        'CRUD base, persistencia en localStorage y delegación de eventos listos; falta terminar filtros combinados y accesibilidad del drag & drop.',
+      updatedAt: createOffsetIso(referenceDate, 0),
+    };
+  }
+
+  // Actividad real distribuida en las últimas 16 semanas con racha activa de 8 días
+  for (const [daysAgo, count] of [...HISTORICAL_ACTIVITY, ...RECENT_STREAK_COUNTS]) {
+    const key = getTodayKey(createOffsetDate(referenceDate, daysAgo));
+    activity[key] = count;
+  }
+
+  return {
+    version: PROGRESS_SCHEMA_VERSION,
+    topics,
+    challenges,
+    projects,
+    activity,
+    updatedAt: referenceDate.toISOString(),
+  };
+}
