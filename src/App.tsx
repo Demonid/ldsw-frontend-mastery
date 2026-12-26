@@ -162,16 +162,17 @@ export default function App() {
     progress.metrics.globalPercentage === 0 && progress.metrics.totalActivities === 0;
 
   return (
-    <AppShell
-      activeView={activeView}
-      onNavigate={handleNavigate}
-      globalPercentage={progress.metrics.globalPercentage}
-      currentStreak={progress.metrics.currentStreak}
-      onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
-      onOpenSettings={handleOpenSettings}
-      onLoadDemo={handleLoadDemo}
-      showQuickDemo={showQuickDemo}
-    >
+    <>
+      <AppShell
+        activeView={activeView}
+        onNavigate={handleNavigate}
+        globalPercentage={progress.metrics.globalPercentage}
+        currentStreak={progress.metrics.currentStreak}
+        onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+        onOpenSettings={handleOpenSettings}
+        onLoadDemo={handleLoadDemo}
+        showQuickDemo={showQuickDemo}
+      >
       <AnimatePresence mode="wait">
         <motion.div
           key={activeView}
@@ -223,6 +224,7 @@ export default function App() {
           )}
         </motion.div>
       </AnimatePresence>
+      </AppShell>
 
       <CommandPalette
         isOpen={isCommandPaletteOpen}
@@ -251,6 +253,6 @@ export default function App() {
         celebrationCount={toast.celebrationCount}
         onDismiss={toast.dismissToast}
       />
-    </AppShell>
+    </>
   );
 }

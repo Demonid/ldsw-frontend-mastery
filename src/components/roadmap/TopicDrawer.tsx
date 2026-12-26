@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -233,11 +234,15 @@ export function TopicDrawer({
       : 0;
   const hasNotes = Boolean(topicProgress && topicProgress.notes.trim().length > 0);
 
-  return (
+  if (typeof document === 'undefined') {
+    return null;
+  }
+
+  return createPortal(
     <AnimatePresence>
       {topic && phase && topicProgress && (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-[70] flex items-center justify-center"
           role="dialog"
           aria-modal="true"
           aria-labelledby="topic-drawer-title"
@@ -249,17 +254,19 @@ export function TopicDrawer({
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/80 backdrop-blur-md"
           />
 
-          {/* Panel lateral amplio / Workspace de estudio */}
-          <motion.aside
-            initial={{ x: '100%' }}
-            animate={{ x: 0 }}
-            exit={{ x: '100%' }}
-            transition={{ type: 'spring', stiffness: 360, damping: 36 }}
-            className={`relative z-10 flex h-full w-full flex-col border-l border-subtle bg-[#060608] shadow-2xl transition-[max-width] duration-300 ease-out ${
-              isFullscreen ? 'max-w-full' : 'max-w-5xl'
+          {/* Modal de estudio: vista centrada 80% o pantalla completa real */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.985, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.985, y: 10 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            className={`relative z-10 flex flex-col overflow-hidden bg-[#060608] transition-[width,height,border-radius] duration-300 ease-out ${
+              isFullscreen
+                ? 'h-screen w-screen max-w-none rounded-none border-0'
+                : 'h-[92vh] w-[94vw] max-w-[1440px] rounded-2xl border border-white/[0.1] shadow-2xl md:w-[86vw] xl:w-[80vw]'
             }`}
           >
             {/* Cabecera fija */}
@@ -312,14 +319,14 @@ export function TopicDrawer({
                     className="hidden items-center gap-1.5 rounded-lg border border-subtle bg-elevated px-3 py-2 text-xs font-medium text-zinc-300 transition-colors hover:border-subtle-hover hover:text-white sm:inline-flex"
                     aria-label={
                       isFullscreen
-                        ? 'Cambiar a vista panel'
+                        ? 'Cambiar a vista 80%'
                         : 'Expandir a pantalla completa'
                     }
                   >
                     {isFullscreen ? (
                       <>
                         <Minimize2 className="h-3.5 w-3.5" />
-                        <span>Vista panel</span>
+                        <span>Vista 80%</span>
                       </>
                     ) : (
                       <>
@@ -481,9 +488,9 @@ export function TopicDrawer({
               className="flex-1 overflow-y-auto px-6 py-6 sm:px-8"
             >
               <div
-                className={
-                  isFullscreen ? 'mx-auto max-w-5xl' : 'mx-auto max-w-4xl'
-                }
+                className={`mx-auto w-full ${
+                  isFullscreen ? 'max-w-5xl' : 'max-w-4xl'
+                }`}
               >
                 <AnimatePresence mode="wait">
                   {activeTab === 'guide' && (
@@ -1158,9 +1165,10 @@ export function TopicDrawer({
                 </button>
               </div>
             </footer>
-          </motion.aside>
+          </motion.div>
         </div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body,
   );
 }
