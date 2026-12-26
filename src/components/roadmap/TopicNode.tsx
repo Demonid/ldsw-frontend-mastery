@@ -7,6 +7,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getStudyGuideByTopicId } from '../../data';
 import { Badge, SpotlightCard } from '../ui';
 import type { BadgeVariant } from '../ui';
 import type {
@@ -15,6 +16,7 @@ import type {
   Topic,
   TopicProgress,
   TopicStatus,
+  TopicStudyGuide,
 } from '../../types';
 
 export const STATUS_META: Record<
@@ -81,6 +83,9 @@ export function TopicNode({
   const subSkillPercent =
     totalSubSkills > 0 ? Math.round((completedCount / totalSubSkills) * 100) : 0;
   const hasNotes = topicProgress.notes.trim().length > 0;
+  const studyGuide: TopicStudyGuide | undefined = getStudyGuideByTopicId(
+    topic.id,
+  );
   const orderLabel = String(topic.order).padStart(2, '0');
   const visibleTags = topic.tags.slice(0, 3);
   const extraTagCount = Math.max(0, topic.tags.length - visibleTags.length);
@@ -166,6 +171,15 @@ export function TopicNode({
           <Clock className="h-3 w-3 text-zinc-500" />
           {topic.estimatedHours}h
         </span>
+        {studyGuide && (
+          <span
+            title={`Guía de estudio de ${studyGuide.readingMinutes} minutos`}
+            className="inline-flex items-center gap-1 font-mono text-[11px] text-cyan-400/90"
+          >
+            <BookOpen className="h-3 w-3" />
+            {studyGuide.readingMinutes} min
+          </span>
+        )}
       </div>
 
       {/* Barra de sub-habilidades */}

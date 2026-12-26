@@ -46,3 +46,47 @@ export interface Phase {
   semestersRange?: string;
   topics: Topic[];
 }
+
+export interface StudyCodeExample {
+  title: string;
+  language: string;
+  code: string;
+}
+
+export interface StudySection {
+  heading: string;
+  body: string;
+  keyPoints?: string[];
+  codeExample?: StudyCodeExample;
+}
+
+export interface StudyMistake {
+  mistake: string;
+  fix: string;
+}
+
+export interface StudyKeyTerm {
+  term: string;
+  definition: string;
+}
+
+export interface StudySelfCheck {
+  question: string;
+  answer: string;
+}
+
+export interface StudyResource {
+  title: string;
+  url: string;
+  type: 'docs' | 'guide' | 'spec' | 'interactive';
+}
+
+export interface TopicStudyGuide {
+  topicId: string;
+  readingMinutes: number;
+  sections: StudySection[];
+  commonMistakes: StudyMistake[];
+  keyTerms: StudyKeyTerm[];
+  selfCheck: StudySelfCheck[];
+  resources: StudyResource[];
+}
