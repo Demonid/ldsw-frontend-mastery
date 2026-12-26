@@ -67,6 +67,9 @@ export default function App() {
   }, []);
 
   const handleNavigate = useCallback((view: NavView) => {
+    if (view !== 'roadmap') {
+      setSelectedTopicId(null);
+    }
     setActiveView(view);
     if (typeof window !== 'undefined' && window.location.hash !== `#${view}`) {
       window.history.replaceState(null, '', `#${view}`);
@@ -158,6 +161,14 @@ export default function App() {
     setIsSettingsOpen(true);
   }, []);
 
+  const handleCloseCommandPalette = useCallback(() => {
+    setIsCommandPaletteOpen(false);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+  }, []);
+
   const showQuickDemo =
     progress.metrics.globalPercentage === 0 && progress.metrics.totalActivities === 0;
 
@@ -228,7 +239,7 @@ export default function App() {
 
       <CommandPalette
         isOpen={isCommandPaletteOpen}
-        onClose={() => setIsCommandPaletteOpen(false)}
+        onClose={handleCloseCommandPalette}
         phases={CURRICULUM_PHASES}
         challenges={CHALLENGES}
         projects={CAPSTONE_PROJECTS}
@@ -243,7 +254,7 @@ export default function App() {
 
       <SettingsModal
         isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={handleCloseSettings}
         progress={progress}
         onNotify={toast.showToast}
       />

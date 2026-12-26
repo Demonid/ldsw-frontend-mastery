@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { FilterX, Map as MapIcon, RotateCcw } from 'lucide-react';
 import { Badge, ProgressRing } from '../components/ui';
 import {
@@ -157,6 +157,17 @@ export function RoadmapView({
     setFilters(DEFAULT_FILTERS);
   };
 
+  const handleCloseDrawer = useCallback(() => {
+    onSelectTopic(null);
+  }, [onSelectTopic]);
+
+  const handleNavigateTopic = useCallback(
+    (topicId: string) => {
+      onSelectTopic(topicId);
+    },
+    [onSelectTopic],
+  );
+
   return (
     <div className="space-y-6 pb-8">
       {/* Cabecera de la vista */}
@@ -272,8 +283,8 @@ export function RoadmapView({
         }
         previousTopic={previousTopic}
         nextTopic={nextTopic}
-        onClose={() => onSelectTopic(null)}
-        onNavigateTopic={(topicId) => onSelectTopic(topicId)}
+        onClose={handleCloseDrawer}
+        onNavigateTopic={handleNavigateTopic}
         onSetStatus={progress.setTopicStatus}
         onToggleSubSkill={progress.toggleSubSkill}
         onSetNotes={progress.setTopicNotes}

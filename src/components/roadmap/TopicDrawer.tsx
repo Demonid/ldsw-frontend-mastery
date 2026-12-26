@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { getStudyGuideByTopicId } from '../../data';
+import { useBodyScrollLock } from '../../hooks';
 import { Badge, CodeBlock } from '../ui';
 import type { BadgeVariant } from '../ui';
 import type {
@@ -132,28 +133,29 @@ export function TopicDrawer({
   );
   const [saveStamp, setSaveStamp] = useState<'idle' | 'saved'>('idle');
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  const isOpen = Boolean(topic && phase && topicProgress);
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
-    if (!topic) {
+    if (!isOpen) {
       return;
     }
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
       }
     };
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
-
     return () => {
-      document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [topic, onClose]);
+  }, [isOpen]);
 
   useEffect(() => {
     setSaveStamp('idle');
@@ -241,28 +243,26 @@ export function TopicDrawer({
   return createPortal(
     <AnimatePresence>
       {topic && phase && topicProgress && (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center"
+        <motion.div
+          key="topic-drawer-overlay"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, pointerEvents: 'none' }}
+          transition={{ duration: 0.16 }}
+          onClick={onClose}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-labelledby="topic-drawer-title"
         >
-          {/* Backdrop */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-black/80 backdrop-blur-md"
-          />
-
           {/* Modal de estudio: vista centrada 80% o pantalla completa real */}
           <motion.div
+            key="topic-drawer-panel"
             initial={{ opacity: 0, scale: 0.985, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.985, y: 10 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(event) => event.stopPropagation()}
             className={`relative z-10 flex flex-col overflow-hidden bg-[#060608] transition-[width,height,border-radius] duration-300 ease-out ${
               isFullscreen
                 ? 'h-screen w-screen max-w-none rounded-none border-0'
@@ -1166,7 +1166,7 @@ export function TopicDrawer({
               </div>
             </footer>
           </motion.div>
-        </div>
+        </motion.div>
       )}
     </AnimatePresence>,
     document.body,

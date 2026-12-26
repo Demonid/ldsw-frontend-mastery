@@ -16,3 +16,5 @@ export type { KeyboardShortcutOptions } from './useKeyboardShortcut';
 
 export { useToast } from './useToast';
 export type { ShowToastInput, UseToastResult } from './useToast';
+
+export { useBodyScrollLock } from './useBodyScrollLock';

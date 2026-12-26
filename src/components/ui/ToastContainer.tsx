@@ -104,7 +104,7 @@ export function ToastContainer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="pointer-events-none fixed inset-0 z-50 overflow-hidden"
+            className="pointer-events-none fixed inset-0 z-[90] overflow-hidden"
             aria-hidden="true"
           >
             <motion.div
@@ -148,7 +148,7 @@ export function ToastContainer({
       </AnimatePresence>
 
       <div
-        className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 md:right-6 md:bottom-6"
+        className="pointer-events-none fixed right-4 bottom-20 z-[90] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2.5 md:right-6 md:bottom-6"
         aria-live="polite"
         aria-atomic="false"
       >
