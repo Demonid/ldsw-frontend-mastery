@@ -378,8 +378,6 @@ export function calculateMetrics(
   let totalCompletionRatio = 0;
   let estimatedHoursInvested = 0;
   let totalEstimatedHours = 0;
-  let firstStudyingTopic: Topic | null = null;
-  let firstPendingTopic: Topic | null = null;
   let currentPhase: Phase | null = null;
 
   const radarData: RadarDatum[] = [];
@@ -407,11 +405,6 @@ export function calculateMetrics(
       } else if (status === 'studying') {
         studyingTopics += 1;
         phaseStudying += 1;
-        if (firstStudyingTopic === null) {
-          firstStudyingTopic = topic;
-        }
-      } else if (firstPendingTopic === null) {
-        firstPendingTopic = topic;
       }
     }
 
@@ -479,6 +472,17 @@ export function calculateMetrics(
     }
   }
 
+  const allTopicsByStep = sortedPhases
+    .flatMap((phase) => phase.topics)
+    .sort((a, b) => a.stepNumber - b.stepNumber);
+
+  const recommendedNextTopic =
+    allTopicsByStep.find((topic) => state.topics[topic.id]?.status === 'studying') ??
+    allTopicsByStep.find(
+      (topic) => (state.topics[topic.id]?.status ?? 'pending') === 'pending',
+    ) ??
+    null;
+
   return {
     globalPercentage,
     masteredTopics,
@@ -499,7 +503,7 @@ export function calculateMetrics(
     heatmapWeeks,
     totalActiveDays,
     totalActivities,
-    recommendedNextTopic: firstStudyingTopic ?? firstPendingTopic,
+    recommendedNextTopic,
   };
 }
 

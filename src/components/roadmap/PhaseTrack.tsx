@@ -49,6 +49,9 @@ export interface PhaseTrackProps {
   totalTopicsCount: number;
   isLast: boolean;
   selectedTopicId: string | null;
+  recommendedTopicId?: string | null;
+  allTopicsById?: Map<string, Topic>;
+  phaseLabelPrefix?: string;
   getTopicProgress: (topicId: string) => TopicProgress;
   onSelectTopic: (topicId: string) => void;
 }
@@ -61,6 +64,9 @@ export function PhaseTrack({
   totalTopicsCount,
   isLast,
   selectedTopicId,
+  recommendedTopicId = null,
+  allTopicsById,
+  phaseLabelPrefix = 'Fase',
   getTopicProgress,
   onSelectTopic,
 }: PhaseTrackProps) {
@@ -116,7 +122,7 @@ export function PhaseTrack({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant={accentStyle.badge} size="sm">
-                  Fase {phase.number}
+                  {phaseLabelPrefix} {phase.number}
                 </Badge>
                 <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
                   <Layers className="h-3 w-3 text-zinc-500" />
@@ -155,7 +161,7 @@ export function PhaseTrack({
                 size={56}
                 strokeWidth={5}
                 accent={phase.accent}
-                label={`Progreso Fase ${phase.number}`}
+                label={`Progreso ${phaseLabelPrefix} ${phase.number}`}
               />
             </div>
           </div>
@@ -186,16 +192,31 @@ export function PhaseTrack({
             }`}
           />
           <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-            {visibleTopics.map((topic) => (
-              <TopicNode
-                key={topic.id}
-                topic={topic}
-                phaseAccent={phase.accent}
-                topicProgress={getTopicProgress(topic.id)}
-                isSelected={selectedTopicId === topic.id}
-                onSelect={onSelectTopic}
-              />
-            ))}
+            {visibleTopics.map((topic) => {
+              const pendingPrerequisites =
+                topic.prerequisiteIds && allTopicsById
+                  ? topic.prerequisiteIds
+                      .map((id) => allTopicsById.get(id))
+                      .filter(
+                        (prereq): prereq is Topic =>
+                          prereq !== undefined &&
+                          getTopicProgress(prereq.id).status !== 'mastered',
+                      )
+                  : [];
+
+              return (
+                <TopicNode
+                  key={topic.id}
+                  topic={topic}
+                  phaseAccent={phase.accent}
+                  topicProgress={getTopicProgress(topic.id)}
+                  isSelected={selectedTopicId === topic.id}
+                  isRecommendedNext={recommendedTopicId === topic.id}
+                  pendingPrerequisites={pendingPrerequisites}
+                  onSelect={onSelectTopic}
+                />
+              );
+            })}
           </div>
         </div>
       </div>

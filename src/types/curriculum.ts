@@ -28,6 +28,8 @@ export interface Topic {
   subSkills: SubSkill[];
   miniChallenge: TopicMiniChallenge;
   tags: string[];
+  stepNumber: number;
+  prerequisiteIds?: string[];
   semester?: number;
   officialCourse?: string;
   formationArea?: string;
@@ -84,6 +86,8 @@ export interface StudyResource {
 export interface TopicStudyGuide {
   topicId: string;
   readingMinutes: number;
+  simpleExplanation: string;
+  realLifeAnalogy: string;
   sections: StudySection[];
   commonMistakes: StudyMistake[];
   keyTerms: StudyKeyTerm[];

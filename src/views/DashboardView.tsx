@@ -63,9 +63,9 @@ export function DashboardView({
             Panel de Progreso
           </h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Carrera Completa LDSW (UDGVirtual · 8 Semestres · 336 créditos) ·{' '}
-            {phases.length} {phases.length === 1 ? 'fase' : 'fases'} de formación
-            integral.
+            Tu guía paso a paso desde cero en la Carrera Completa LDSW
+            (UDGVirtual · 8 Semestres · 336 créditos) · {metrics.totalTopics}{' '}
+            temas en {phases.length} {phases.length === 1 ? 'etapa' : 'etapas'}.
           </p>
         </div>
 
@@ -159,6 +159,7 @@ export function DashboardView({
           <NextStepCard
             topic={metrics.recommendedNextTopic}
             phases={phases}
+            totalTopics={metrics.totalTopics}
             topicProgress={recommendedTopicProgress}
             onOpenTopic={onOpenTopic}
             onNavigateRoadmap={() => onNavigate('roadmap')}

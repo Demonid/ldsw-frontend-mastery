@@ -63,6 +63,8 @@ export interface TopicNodeProps {
   phaseAccent: PhaseAccent;
   topicProgress: TopicProgress;
   isSelected: boolean;
+  isRecommendedNext?: boolean;
+  pendingPrerequisites?: Topic[];
   onSelect: (topicId: string) => void;
 }
 
@@ -71,6 +73,8 @@ export function TopicNode({
   phaseAccent,
   topicProgress,
   isSelected,
+  isRecommendedNext = false,
+  pendingPrerequisites = [],
   onSelect,
 }: TopicNodeProps) {
   const statusMeta = STATUS_META[topicProgress.status];
@@ -86,9 +90,13 @@ export function TopicNode({
   const studyGuide: TopicStudyGuide | undefined = getStudyGuideByTopicId(
     topic.id,
   );
-  const orderLabel = String(topic.order).padStart(2, '0');
+  const stepLabel = String(topic.stepNumber).padStart(2, '0');
   const visibleTags = topic.tags.slice(0, 3);
   const extraTagCount = Math.max(0, topic.tags.length - visibleTags.length);
+  const recommendedLabel =
+    topic.stepNumber === 1 && topicProgress.status === 'pending'
+      ? 'Empieza aquí'
+      : 'Siguiente paso';
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
@@ -99,25 +107,40 @@ export function TopicNode({
 
   return (
     <SpotlightCard
-      accent={phaseAccent}
+      accent={isRecommendedNext ? 'cyan' : phaseAccent}
       interactive
       role="button"
       tabIndex={0}
-      aria-label={`Abrir tema ${topic.order}: ${topic.title}`}
+      aria-label={`Abrir Paso ${stepLabel}: ${topic.title}`}
       aria-pressed={isSelected}
       onClick={() => onSelect(topic.id)}
       onKeyDown={handleKeyDown}
       className={`group h-full cursor-pointer rounded-2xl text-left outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${
-        isSelected ? ACCENT_SELECTED_RING[phaseAccent] : ''
+        isSelected
+          ? ACCENT_SELECTED_RING[phaseAccent]
+          : isRecommendedNext
+            ? 'border-cyan-400/50 ring-1 ring-cyan-400/40 shadow-glow-cyan'
+            : ''
       }`}
     >
       <div className="flex h-full flex-col p-4 sm:p-5">
-      {/* Cabecera: orden + estado + nota */}
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex h-6 min-w-[28px] items-center justify-center rounded-md border border-subtle bg-elevated px-1.5 font-mono text-[11px] font-medium text-zinc-300">
-            {orderLabel}
+      {/* Cabecera: paso + estado + nota */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex h-6 items-center justify-center rounded-md border px-2 font-mono text-[11px] font-semibold tabular-nums ${
+              isRecommendedNext
+                ? 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200'
+                : 'border-subtle bg-elevated text-zinc-200'
+            }`}
+          >
+            Paso {stepLabel}
           </span>
+          {isRecommendedNext && (
+            <Badge variant="cyan" size="sm">
+              {recommendedLabel}
+            </Badge>
+          )}
           <Badge variant={statusMeta.badgeVariant} size="sm">
             {topicProgress.status === 'mastered' ? (
               <CheckCircle2 className="h-3 w-3" />
@@ -181,6 +204,19 @@ export function TopicNode({
           </span>
         )}
       </div>
+
+      {/* Aviso amigable de prerrequisitos pendientes (no bloqueante) */}
+      {pendingPrerequisites.length > 0 &&
+        topicProgress.status !== 'mastered' && (
+          <p className="mt-2.5 text-[11px] leading-snug text-amber-300/80">
+            Conviene ver antes:{' '}
+            <span className="font-mono">
+              {pendingPrerequisites
+                .map((prereq) => `Paso ${String(prereq.stepNumber).padStart(2, '0')}`)
+                .join(', ')}
+            </span>
+          </p>
+        )}
 
       {/* Barra de sub-habilidades */}
       <div className="mt-auto pt-4">

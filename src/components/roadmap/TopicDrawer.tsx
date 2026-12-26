@@ -99,12 +99,19 @@ function buildNotesTemplate(topic: Topic): string {
   ].join('\n');
 }
 
+export interface TopicPrerequisiteItem {
+  topic: Topic;
+  isMastered: boolean;
+}
+
 export interface TopicDrawerProps {
   topic: Topic | null;
   phase: Phase | null;
   topicProgress: TopicProgress | null;
   previousTopic: Topic | null;
   nextTopic: Topic | null;
+  prerequisites?: TopicPrerequisiteItem[];
+  totalTopicsCount?: number;
   onClose: () => void;
   onNavigateTopic: (topicId: string) => void;
   onSetStatus: (topicId: string, status: TopicStatus) => MilestoneEvent[];
@@ -119,6 +126,8 @@ export function TopicDrawer({
   topicProgress,
   previousTopic,
   nextTopic,
+  prerequisites = [],
+  totalTopicsCount = 24,
   onClose,
   onNavigateTopic,
   onSetStatus,
@@ -185,6 +194,15 @@ export function TopicDrawer({
     if (events.length > 0) {
       onMilestones(events);
     }
+  };
+
+  const handleCompleteAndNext = () => {
+    if (!topic || !nextTopic) return;
+    const events = onSetStatus(topic.id, 'mastered');
+    if (events.length > 0) {
+      onMilestones(events);
+    }
+    onNavigateTopic(nextTopic.id);
   };
 
   const handleSubSkillToggle = (subSkillId: string) => {
@@ -274,6 +292,10 @@ export function TopicDrawer({
               <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-md border border-cyan-500/30 bg-cyan-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold text-cyan-200 tabular-nums">
+                      Paso {String(topic.stepNumber).padStart(2, '0')} de{' '}
+                      {totalTopicsCount}
+                    </span>
                     <Badge variant={phase.accent} size="sm">
                       Fase {phase.number} · {phase.shortTitle}
                     </Badge>
@@ -298,9 +320,6 @@ export function TopicDrawer({
                         {studyGuide.readingMinutes} min de lectura
                       </span>
                     )}
-                    <span className="font-mono text-[11px] text-zinc-500">
-                      Tema {String(topic.order).padStart(2, '0')}
-                    </span>
                   </div>
 
                   <h2
@@ -502,6 +521,75 @@ export function TopicDrawer({
                       transition={{ duration: 0.2 }}
                       className="space-y-8 pb-6"
                     >
+                      {/* En palabras simples + Piénsalo así (arriba de todo) */}
+                      {studyGuide &&
+                        (studyGuide.simpleExplanation ||
+                          studyGuide.realLifeAnalogy) && (
+                          <section className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-500/[0.08] via-[#0b1014] to-emerald-500/[0.06] p-5 sm:p-6">
+                            {studyGuide.simpleExplanation && (
+                              <div>
+                                <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-cyan-300">
+                                  <BookOpen className="h-3.5 w-3.5" />
+                                  En palabras simples
+                                </div>
+                                <p className="mt-2.5 text-[15.5px] leading-7 text-zinc-100">
+                                  {studyGuide.simpleExplanation}
+                                </p>
+                              </div>
+                            )}
+
+                            {studyGuide.realLifeAnalogy && (
+                              <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] p-4">
+                                <div className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-amber-300">
+                                  <Lightbulb className="h-3.5 w-3.5" />
+                                  Piénsalo así
+                                </div>
+                                <p className="mt-1.5 text-[14.5px] leading-6 text-zinc-200">
+                                  {studyGuide.realLifeAnalogy}
+                                </p>
+                              </div>
+                            )}
+                          </section>
+                        )}
+
+                      {/* Chips de prerrequisitos (clickeables para navegar) */}
+                      {prerequisites.length > 0 && (
+                        <section className="rounded-2xl border border-subtle bg-[#0a0a0d] px-5 py-4">
+                          <div className="font-mono text-[11px] uppercase tracking-wider text-zinc-400">
+                            Antes de este tema conviene ver:
+                          </div>
+                          <div className="mt-2.5 flex flex-wrap gap-2">
+                            {prerequisites.map((prereq) => (
+                              <button
+                                key={prereq.topic.id}
+                                type="button"
+                                onClick={() => onNavigateTopic(prereq.topic.id)}
+                                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                  prereq.isMastered
+                                    ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20'
+                                    : 'border-subtle bg-elevated text-zinc-200 hover:border-cyan-500/35 hover:text-white'
+                                }`}
+                              >
+                                {prereq.isMastered && (
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                                )}
+                                <span className="font-mono text-[11px] opacity-80">
+                                  Paso{' '}
+                                  {String(prereq.topic.stepNumber).padStart(
+                                    2,
+                                    '0',
+                                  )}
+                                </span>
+                                <span className="opacity-50">·</span>
+                                <span className="max-w-[240px] truncate">
+                                  {prereq.topic.title}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
                       {/* Resumen + Tags */}
                       <section className="rounded-2xl border border-subtle bg-surface p-5 sm:p-6">
                         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1133,33 +1221,47 @@ export function TopicDrawer({
 
             {/* Footer fijo con navegación anterior / siguiente */}
             <footer className="shrink-0 border-t border-subtle bg-surface/95 px-6 py-3.5 backdrop-blur sm:px-8">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <button
                   type="button"
                   disabled={!previousTopic}
                   onClick={() =>
                     previousTopic && onNavigateTopic(previousTopic.id)
                   }
-                  className="inline-flex min-w-0 max-w-[46%] items-center gap-2 rounded-xl border border-subtle bg-elevated px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-subtle-hover hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex min-w-0 max-w-[44%] items-center gap-2 rounded-xl border border-subtle bg-elevated px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-subtle-hover hover:text-white disabled:cursor-not-allowed disabled:opacity-35 sm:max-w-[30%]"
                 >
                   <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {previousTopic
-                      ? `Anterior: ${previousTopic.title}`
-                      : 'Tema anterior'}
+                      ? `Paso ${String(previousTopic.stepNumber).padStart(2, '0')} · ${previousTopic.title}`
+                      : 'Anterior'}
                   </span>
                 </button>
+
+                {topicProgress.status !== 'mastered' && nextTopic && (
+                  <button
+                    type="button"
+                    onClick={handleCompleteAndNext}
+                    className="order-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/30 hover:text-white sm:order-none sm:w-auto"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                    <span>
+                      Marcar aprendido y pasar al Paso{' '}
+                      {String(nextTopic.stepNumber).padStart(2, '0')} →
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   disabled={!nextTopic}
                   onClick={() => nextTopic && onNavigateTopic(nextTopic.id)}
-                  className="inline-flex min-w-0 max-w-[46%] items-center gap-2 rounded-xl border border-subtle bg-elevated px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-subtle-hover hover:text-white disabled:cursor-not-allowed disabled:opacity-35"
+                  className="inline-flex min-w-0 max-w-[44%] items-center gap-2 rounded-xl border border-subtle bg-elevated px-3.5 py-2 text-xs font-medium text-zinc-200 transition-colors hover:border-subtle-hover hover:text-white disabled:cursor-not-allowed disabled:opacity-35 sm:max-w-[30%]"
                 >
                   <span className="truncate">
                     {nextTopic
-                      ? `Siguiente: ${nextTopic.title}`
-                      : 'Siguiente tema'}
+                      ? `Paso ${String(nextTopic.stepNumber).padStart(2, '0')} · ${nextTopic.title}`
+                      : 'Siguiente'}
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                 </button>

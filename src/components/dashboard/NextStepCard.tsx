@@ -6,6 +6,7 @@ import type { Difficulty, Phase, PhaseAccent, Topic, TopicProgress } from '../..
 export interface NextStepCardProps {
   topic: Topic | null;
   phases: Phase[];
+  totalTopics?: number;
   topicProgress: TopicProgress | null;
   onOpenTopic: (topicId: string) => void;
   onNavigateRoadmap: () => void;
@@ -26,6 +27,7 @@ const BAR_BG_CLASS: Record<PhaseAccent, string> = {
 export function NextStepCard({
   topic,
   phases,
+  totalTopics,
   topicProgress,
   onOpenTopic,
   onNavigateRoadmap,
@@ -83,6 +85,9 @@ export function NextStepCard({
       ? Math.round((completedSubSkillsCount / totalSubSkills) * 100)
       : 0;
   const isStudying = topicProgress?.status === 'studying';
+  const stepLabel = String(topic.stepNumber).padStart(2, '0');
+  const totalSteps =
+    totalTopics ?? phases.reduce((sum, item) => sum + item.topics.length, 0);
 
   return (
     <SpotlightCard
@@ -104,6 +109,9 @@ export function NextStepCard({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Badge variant="cyan" size="sm" className="font-mono">
+            Paso {stepLabel} de {totalSteps}
+          </Badge>
           {phase && (
             <Badge variant={phase.accent} size="sm">
               Fase {phase.number} · {phase.shortTitle}
@@ -113,8 +121,8 @@ export function NextStepCard({
             {topic.difficulty}
           </Badge>
           {isStudying && (
-            <Badge variant="cyan" size="sm">
-              En estudio
+            <Badge variant="emerald" size="sm">
+              En curso
             </Badge>
           )}
         </div>
@@ -163,7 +171,7 @@ export function NextStepCard({
           onClick={() => onOpenTopic(topic.id)}
           className="inline-flex items-center gap-2 rounded-lg border border-cyan-500/35 bg-cyan-500/15 px-4 py-2 text-sm font-medium text-cyan-200 transition-colors hover:border-cyan-400/60 hover:bg-cyan-500/25 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
         >
-          Continuar tema
+          {isStudying ? `Continuar Paso ${stepLabel}` : `Abrir Paso ${stepLabel}`}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>

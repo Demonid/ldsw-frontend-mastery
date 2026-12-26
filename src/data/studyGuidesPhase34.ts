@@ -4,11 +4,15 @@ export const STUDY_GUIDES_P34: Record<string, TopicStudyGuide> = {
   'p3-backend-languages': {
     topicId: 'p3-backend-languages',
     readingMinutes: 22,
+    simpleExplanation:
+      'El Back End es el cerebro invisible que vive en internet detrás de la pantalla que usas: recibe tus pedidos, revisa tus permisos, guarda la información y te devuelve justo lo que necesitas. Sin esta parte, las aplicaciones solo serían escaparates bonitos que no podrían recordar tu cuenta, tus compras ni tus mensajes.',
+    realLifeAnalogy:
+      'Imagina un restaurante: la pantalla que ves es la mesa con el menú, los datos son la despensa y la cocina prepara los platillos. La API del Back End es el mesero que lleva tu orden con cuidado, confirma si hay ingredientes y te trae tu plato sin dejarte entrar a revolver la cocina.',
     sections: [
       {
-        heading: 'Arquitectura en capas y separación de responsabilidades en el servidor',
+        heading: 'Organizar el código del servidor en capas claras',
         body:
-          'Cuando una API empieza como un único archivo con rutas, consultas SQL y reglas de negocio mezcladas, cada cambio pequeño se convierte en un riesgo de regresión. La arquitectura en capas organiza el servidor en niveles con responsabilidades explícitas: la capa de transporte (rutas y controladores HTTP) traduce peticiones y respuestas, la capa de servicio concentra las reglas de negocio independientes del protocolo, y la capa de repositorio encapsula el acceso a la base de datos o a servicios externos.\n\n' +
+          'Separar el código en capas simplemente significa no amontonar todo en un solo archivo gigante. Cuando una API (el puente que recibe peticiones y devuelve datos) empieza con rutas, consultas a la base de datos y reglas de negocio mezcladas, cada cambio pequeño corre el riesgo de romper otra cosa. Una arquitectura en capas divide el trabajo en tres niveles fáciles de entender: la capa de transporte (rutas y controladores HTTP) traduce peticiones y respuestas, la capa de servicio concentra las reglas de negocio independientes del protocolo, y la capa de repositorio se encarga de hablar con la base de datos o servicios externos.\n\n' +
           'Esta separación importa porque permite probar las reglas de negocio sin levantar un servidor HTTP ni una base de datos real, y facilita sustituir un motor de persistencia o exponer la misma lógica por REST, CLI o una cola de mensajes sin duplicar código. Además, vuelve predecible el flujo de lectura para cualquier integrante del equipo que revise un endpoint en un pull request.\n\n' +
           'Conviene aplicarla desde el inicio en cualquier backend que vaya más allá de un prototipo desechable. En proyectos pequeños no hace falta crear diez carpetas vacías ni abstracciones innecesarias: basta con separar `routes`/`controllers`, `services` y `repositories` por dominio (por ejemplo, `tasks`, `users`, `auth`) manteniendo contratos TypeScript claros entre cada frontera.',
         keyPoints: [
@@ -81,9 +85,9 @@ export function errorMiddleware(err: unknown, _req: Request, res: Response, _nex
         },
       },
       {
-        heading: 'Diseño de APIs RESTful, paginación, contratos y códigos de estado',
+        heading: 'Cómo pedir y responder datos con orden (APIs REST)',
         body:
-          'Una API RESTful bien diseñada modela recursos mediante sustantivos en plural (`/api/v1/projects/:id/tasks`) y usa los verbos HTTP según su semántica: `GET` para lectura segura, `POST` para creación, `PUT` para reemplazo completo, `PATCH` para actualización parcial y `DELETE` para eliminación. Respetar la idempotencia de `GET`, `PUT` y `DELETE` permite que proxies y clientes reintenten peticiones ante fallos transitorios de red sin duplicar registros.\n\n' +
+          'Una API RESTful es una forma ordenada de nombrar cosas y acciones para que la pantalla y el servidor se entiendan sin adivinar. Modela recursos mediante sustantivos en plural (`/api/v1/projects/:id/tasks`) y usa los verbos HTTP según su significado natural: `GET` para leer sin cambiar nada, `POST` para crear, `PUT` para reemplazar por completo, `PATCH` para actualizar solo una parte y `DELETE` para borrar. Además, que `GET`, `PUT` y `DELETE` sean *idempotentes* (repetir la petición deja el mismo resultado) permite reintentar cuando falla el internet sin duplicar registros.\n\n' +
           'El uso preciso de códigos de estado evita respuestas ambiguas como devolver `200 OK` con `{ ok: false }`. Distinguir entre `400` (payload malformado), `401` (falta autenticación), `403` (autenticado pero sin permisos), `404` (recurso inexistente), `409` (conflicto de estado o unicidad) y `422` (error semántico de validación) permite que el frontend reaccione de forma automática y coherente: por ejemplo, redirigir al login en `401` o mostrar un banner de conflicto en `409`.\n\n' +
           'En listados que pueden crecer, la paginación es obligatoria desde el día uno. Para catálogos pequeños o paneles administrativos con saltos de página directos funciona la paginación por offset (`limit`/`offset`), mientras que para feeds o tablas de millones de filas conviene paginación basada en cursor (`cursor` sobre una columna indexada y única como `(created_at, id)`), que evita degradación O(n) y duplicados cuando entran nuevos registros.',
         keyPoints: [
@@ -142,9 +146,9 @@ paths:
         },
       },
       {
-        heading: 'Autenticación, autorización (RBAC) y selección del ecosistema Back End',
+        heading: 'Quién eres, qué puedes hacer y qué lenguaje elegir',
         body:
-          'Autenticación responde a "¿quién eres?" y autorización responde a "¿qué tienes permitido hacer?". En aplicaciones web del mismo dominio, las sesiones en servidor almacenadas en Redis o base de datos con una cookie `HttpOnly`, `Secure` y `SameSite=Lax` ofrecen revocación inmediata y reducen la exposición frente a XSS. Los JWT firmados resultan útiles en ecosistemas desacoplados o multi-servicio cuando se emiten con vida corta (5–15 minutos) combinados con refresh tokens rotatorios guardados de forma segura.\n\n' +
+          'Antes de mostrar o cambiar datos, el servidor siempre hace dos preguntas sencillas: autenticación ("¿quién eres?") y autorización ("¿qué tienes permitido hacer?"). En aplicaciones web del mismo dominio, las sesiones en servidor almacenadas en Redis o base de datos con una cookie `HttpOnly`, `Secure` y `SameSite=Lax` ofrecen revocación inmediata y protegen mejor contra scripts maliciosos (XSS). Los JWT firmados (gafetes digitales con fecha de caducidad) resultan útiles en ecosistemas con varios servicios cuando duran poco (5–15 minutos) y se combinan con tokens de renovación guardados de forma segura.\n\n' +
           'El control de acceso basado en roles (RBAC) asigna permisos a roles (`admin`, `editor`, `member`) en lugar de hardcodear IDs de usuario. Sin embargo, el RBAC nunca reemplaza la validación de propiedad del recurso: comprobar únicamente que alguien tiene rol `member` no impide que edite la tarea de otro usuario si cambias el parámetro `:id` (vulnerabilidad IDOR / Broken Object Level Authorization).\n\n' +
           'En cuanto al lenguaje backend, Node.js con TypeScript destaca en APIs intensivas en I/O y equipos full-stack que comparten tipos entre frontend y servidor; Python (FastAPI/Django) brilla cuando el producto integra ciencia de datos, automatización o IA; y PHP (Laravel) mantiene enorme velocidad de entrega en CRUDs empresariales y CMS. El criterio de elección debe priorizar las necesidades del dominio, el talento del equipo y el ecosistema operativo, no una moda pasajera.',
         keyPoints: [
@@ -183,9 +187,9 @@ export function canModifyResource(user: AuthUser, resourceOwnerId: string): bool
         },
       },
       {
-        heading: 'Resiliencia operativa: validación en bordes, logging y ciclo de vida HTTP',
+        heading: 'Cuidar el servidor cuando algo falla en el mundo real',
         body:
-          'En producción, una API confiable asume que las entradas de los clientes son hostiles y que los servicios externos pueden fallar o responder lento. Validar no solo el cuerpo (`body`), sino también `params`, `query` y cabeceras relevantes en el borde de entrada evita que valores inesperados como `NaN`, arreglos gigantes o tipos incorrectos lleguen a la base de datos.\n\n' +
+          'En la vida real los usuarios escriben datos raros y los servicios externos a veces se tardan o se caen. Por eso una API confiable revisa todo lo que entra antes de procesarlo y nunca asume que las cosas saldrán perfectas. Validar no solo el cuerpo (`body`), sino también `params`, `query` y cabeceras relevantes en el borde de entrada evita que valores inesperados como `NaN`, arreglos gigantes o tipos incorrectos lleguen a la base de datos.\n\n' +
           'Además de validar, todo servidor profesional implementa timeouts explícitos en llamadas salientes, límites de tamaño de payload (`express.json({ limit: "100kb" })`), rate limiting en endpoints sensibles (login, recuperación de contraseña) y un apagado ordenado (*graceful shutdown*) ante señales `SIGTERM` para terminar las peticiones activas y cerrar conexiones de base de datos sin corromper transacciones.\n\n' +
           'Registrar eventos estructurados en JSON incluyendo método, ruta, código HTTP, duración en milisegundos y un `requestId` facilita diagnosticar incidencias en minutos. En contraste, los `console.log("aqui fallo")` sin contexto resultan inutilizables cuando el servidor atiende cientos de peticiones concurrentes.',
         keyPoints: [
@@ -264,11 +268,15 @@ export function canModifyResource(user: AuthUser, resourceOwnerId: string): bool
   'p3-dev-environments': {
     topicId: 'p3-dev-environments',
     readingMinutes: 19,
+    simpleExplanation:
+      'Configurar un buen entorno de desarrollo significa preparar tu espacio de trabajo para que una aplicación funcione igual de bien en tu computadora, en la de tus compañeros y en el servidor final. Así evitas perder horas buscando por qué algo se rompió solo porque alguien tenía otra versión instalada.',
+    realLifeAnalogy:
+      'Es como llevar tu comida en una lonchera térmica sellada y bien organizada: no importa si comes en casa, en la oficina o en un parque, siempre tienes exactamente el mismo platillo y tus cubiertos listos sin depender de lo que haya en cada cocina.',
     sections: [
       {
-        heading: 'Entornos reproducibles, Twelve-Factor App y gestión de secretos',
+        heading: 'Entornos que se repiten sin sorpresas y claves bien guardadas',
         body:
-          'El problema clásico de "en mi máquina sí funciona" nace de diferencias invisibles entre laptops, staging y producción: versiones distintas de Node.js, extensiones locales, variables de entorno faltantes o configuraciones globales de MySQL. Un entorno reproducible declara explícitamente sus dependencias, versión de runtime (`.nvmrc`, `engines` en `package.json`), scripts unificados y estructura de configuración.\n\n' +
+          'El famoso problema de "en mi máquina sí funciona" nace de diferencias invisibles entre laptops, servidores de prueba y producción: versiones distintas de Node.js, extensiones locales, variables faltantes o configuraciones distintas de MySQL. Un entorno reproducible simplemente deja anotado por escrito qué herramientas, versiones (`.nvmrc`, `engines` en `package.json`) y comandos necesita el proyecto para arrancar igual en cualquier lugar.\n\n' +
           'La metodología Twelve-Factor App propone almacenar toda configuración que varía entre entornos (URLs de BD, puertos, orígenes CORS, llaves API) en variables de entorno, nunca incrustada en el código fuente. De este modo, exactamente el mismo artefacto compilado puede promoverse de staging a producción cambiando únicamente la configuración externa.\n\n' +
           'Al trabajar en equipo, el repositorio nunca debe contener el archivo `.env` real con credenciales; en su lugar se versiona un `.env.example` documentado y se valida el arranque de la aplicación (por ejemplo con Zod) para fallar rápido con un mensaje claro si falta una variable obligatoria, en vez de descubrirlo horas después cuando falla un envío de correo.',
         keyPoints: [
@@ -300,9 +308,9 @@ export const env = parsed.data;`,
         },
       },
       {
-        heading: 'Contenedores con Docker: Dockerfile multi-stage y Docker Compose',
+        heading: 'Empaquetar tu proyecto en contenedores con Docker',
         body:
-          'Docker empaqueta tu aplicación junto con sus librerías del sistema y versión exacta del runtime en una imagen inmutable. El truco para que las imágenes sean ligeras, rápidas de desplegar y seguras consiste en usar builds *multi-stage*: una etapa `builder` instala todas las dependencias de desarrollo y compila TypeScript, y una etapa final `runner` parte de una imagen mínima (como `node:22-alpine`) copiando únicamente el código compilado y las dependencias de producción.\n\n' +
+          'Piensa en Docker como una caja sellada que guarda tu aplicación junto con las herramientas y la versión exacta que necesita para funcionar en cualquier computadora. El truco para que esas cajas (imágenes) sean ligeras, rápidas de desplegar y seguras consiste en armarlas por etapas (*multi-stage builds*): una etapa `builder` instala todo lo necesario para compilar TypeScript y una etapa final `runner` parte de una caja mínima (como `node:22-alpine`) copiando únicamente el código listo y lo indispensable para ejecutarse.\n\n' +
           'El orden de instrucciones en un `Dockerfile` determina la eficiencia de la caché por capas. Si copias `package.json` y `package-lock.json` antes del código fuente y ejecutas `npm ci`, Docker reutilizará la capa de `node_modules` en cada cambio de código que no toque dependencias, reduciendo reconstrucciones de minutos a segundos.\n\n' +
           'Para entornos locales full-stack, `docker-compose.yml` orquesta múltiples servicios (API, MySQL, Redis) en una red interna aislada con un solo comando (`docker compose up`). Declarar un `healthcheck` en la base de datos y usar `condition: service_healthy` en `depends_on` evita que la API arranque antes de que MySQL acepte conexiones.',
         keyPoints: [
@@ -364,9 +372,9 @@ volumes:
         },
       },
       {
-        heading: 'Flujos de trabajo con Git, Pull Requests y automatización de calidad',
+        heading: 'Trabajar en equipo con Git y revisiones automáticas',
         body:
-          'Un entorno profesional no termina en Docker: también estandariza cómo colabora el equipo sobre el código. Trabajar con ramas cortas de funcionalidad (*feature branches*) derivadas de `main` (modelo trunk-based o GitHub Flow) reduce conflictos de integración y mantiene la rama principal siempre desplegable.\n\n' +
+          'Un buen entorno no termina en Docker: también ordena cómo colaboran varias personas sobre el mismo código sin pisarse el trabajo. Trabajar con ramas cortas de funcionalidad (*feature branches*) que salen de `main` (modelo trunk-based o GitHub Flow) reduce conflictos al juntar cambios y mantiene la versión principal siempre lista para publicarse.\n\n' +
           'Los *Conventional Commits* (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`) permiten entender el propósito de cada cambio de un vistazo, automatizar changelogs y determinar versiones semánticas (SemVer). Al abrir un Pull Request pequeño y enfocado en una sola tarea, las revisiones de código son más rápidas y detectan errores reales de diseño en lugar de perderse en diffs de 2,000 líneas.\n\n' +
           'Automatizar linters (ESLint), formateadores (Prettier) y verificación de tipos (`tsc --noEmit`) mediante scripts de `package.json`, hooks de Git opcionales (Husky + lint-staged) y CI evita debates estéticos en las revisiones para que el equipo concentre su energía en lógica, seguridad y arquitectura.',
         keyPoints: [
@@ -445,11 +453,15 @@ volumes:
   'p3-cms-implementation': {
     topicId: 'p3-cms-implementation',
     readingMinutes: 18,
+    simpleExplanation:
+      'Un CMS es una herramienta para crear, editar y publicar textos, fotos y artículos en una página web usando un panel sencillo, igual que si escribieras en un documento. Sirve para que cualquier persona del equipo actualice el sitio en minutos sin tener que pedirle a un programador que cambie el código.',
+    realLifeAnalogy:
+      'Piénsalo como la mesa de edición de un periódico o revista: los redactores escriben sus notas, suben fotos y corrigen títulos desde un panel privado, y el editor decide cuándo salen publicadas, sin necesidad de entrar a operar la imprenta gigante.',
     sections: [
       {
-        heading: 'CMS monolítico vs CMS Headless: cómo elegir con criterio arquitectónico',
+        heading: 'CMS todo-en-uno o separado: cómo elegir el ideal',
         body:
-          'Un Sistema de Gestión de Contenido (CMS) separa la creación y edición de contenido (textos, imágenes, SEO, flujos editoriales) del trabajo diario de ingeniería. En un CMS tradicional o monolítico como WordPress o Drupal, el mismo servidor gestiona el panel editorial, la base de datos y el renderizado HTML mediante temas y plugins. Eso ofrece enorme velocidad inicial para blogs, sitios corporativos y tiendas pequeñas donde el cliente quiere editar visualmente sin depender de un equipo de frontend.\n\n' +
+          'Un Sistema de Gestión de Contenido (CMS) separa la tarea de escribir y publicar información (textos, imágenes, SEO, revisiones) del trabajo diario de programar. En un CMS tradicional o monolítico como WordPress o Drupal, el mismo sistema incluye todo: el panel de edición, la base de datos y las plantillas visuales de la página. Eso permite lanzar muy rápido blogs, sitios de empresa o tiendas pequeñas donde alguien quiere editar sin depender de desarrolladores.\n\n' +
           'En cambio, un CMS Headless (como Strapi, Directus, Contentful o Sanity) conserva únicamente el panel editorial y el almacenamiento estructurado, exponiendo el contenido por API REST o GraphQL. El frontend se construye con total libertad en React, Next.js, Astro o incluso una app móvil nativa, logrando mejor rendimiento, menor superficie de ataque y reutilización omnicanal del mismo contenido.\n\n' +
           'La decisión no es ideológica sino económica y técnica: si un equipo pequeño necesita lanzar un sitio informativo rápido con presupuesto acotado y plugins probados, un CMS monolítico bien endurecido es racional; si el contenido debe alimentar simultáneamente web, app móvil, pantallas y un diseño completamente a medida con Core Web Vitals exigentes, un CMS Headless suele rendir mejor a mediano plazo.',
         keyPoints: [
@@ -460,9 +472,9 @@ volumes:
         ],
       },
       {
-        heading: 'Modelado de contenido, taxonomías, estados editoriales y SEO técnico',
+        heading: 'Ordenar tus contenidos para editar fácil y salir en Google',
         body:
-          'El error más común al modelar un CMS es crear bloques gigantes de HTML libre que mezclan diseño con significado. Un buen modelado de contenido estructura entidades reutilizables (`Article`, `Author`, `Category`, `Media`, `SeoMeta`) con relaciones claras, campos obligatorios y restricciones de longitud pensadas para el diseño.\n\n' +
+          'El error más común al armar un CMS es crear un cuadro gigante de texto libre donde se mezcla diseño con contenido. Un buen modelado de contenido funciona como fichas ordenadas y reutilizables (`Article`, `Author`, `Category`, `Media`, `SeoMeta`), cada una con sus campos claros, datos obligatorios y límites de largo pensados para que nada se desborde en el diseño.\n\n' +
           'Separar taxonomías (`Category` jerárquica o `Tag` plana) y crear un componente reutilizable de SEO (`metaTitle`, `metaDescription`, `canonicalUrl`, `ogImage`, `noIndex`) asegura consistencia en motores de búsqueda y tarjetas al compartir en redes sociales. Además, los *slugs* únicos e inmutables (con tabla de redirecciones `301` si cambian) protegen el posicionamiento orgánico acumulado.\n\n' +
           'El ciclo editorial (`draft` → `in_review` → `scheduled` → `published` → `archived`) debe reflejarse en permisos estrictos: los redactores crean borradores, los editores aprueban y publican, y la API pública únicamente expone registros en estado `published` con fecha efectiva alcanzada.',
         keyPoints: [
@@ -517,9 +529,9 @@ export async function fetchPublishedArticles(cmsBaseUrl: string, apiToken: strin
         },
       },
       {
-        heading: 'Webhooks, invalidación de caché y hardening de seguridad en CMS',
+        heading: 'Avisos automáticos para actualizar la web y mantenerla segura',
         body:
-          'Cuando un sitio frontend consume un Headless CMS con generación estática (SSG) o caché en CDN, editar un artículo no se refleja instantáneamente en la web pública salvo que exista un mecanismo de actualización. Los *webhooks* resuelven este puente: al publicar, actualizar o despublicar una entrada, el CMS envía un `POST` firmado hacia un endpoint del frontend o pipeline de despliegue para revalidar únicamente la ruta afectada (ISR / cache purge por tag) sin reconstruir todo el sitio.\n\n' +
+          'Cuando una página web guarda copias rápidas (caché) de un CMS Headless para cargar al instante, editar un artículo no se refleja solo en el sitio público a menos que alguien le avise. Para eso existen los *webhooks* (avisos automáticos por internet): al publicar, editar o retirar una nota, el CMS envía un `POST` firmado hacia tu sitio o proceso de publicación para actualizar únicamente esa página (ISR / purga de caché) sin reconstruir todo el proyecto.\n\n' +
           'Debido a que cualquier webhook es un endpoint público, debe verificarse su autenticidad mediante una firma HMAC-SHA256 sobre el cuerpo crudo usando un secreto compartido y comparación en tiempo constante (`crypto.timingSafeEqual`). Sin esta verificación, un tercero podría inundar el endpoint provocando reconstrucciones costosas (denegación de servicio económica).\n\n' +
           'En seguridad operativa, tanto en WordPress como en CMS Headless aplican los mismos pilares: principio de mínimo privilegio en tokens de API (solo lectura para el frontend público), MFA obligatorio para editores y administradores, actualizaciones regulares de core/plugins, eliminación de extensiones abandonadas y respaldos automatizados verificados periódicamente restaurándolos en un entorno de prueba.',
         keyPoints: [
@@ -635,11 +647,15 @@ export async function handleCmsWebhook(req: Request, res: Response, rawBody: Buf
   'p3-service-design-trends': {
     topicId: 'p3-service-design-trends',
     readingMinutes: 23,
+    simpleExplanation:
+      'Diseñar servicios modernos consiste en decidir cómo dividir una aplicación grande en piezas manejables y cómo hacer que se comuniquen entre sí sin enredarse. Esto ayuda a que un producto siga creciendo, atienda a más personas y sea fácil de vigilar cuando algo se pone lento.',
+    realLifeAnalogy:
+      'Es como organizar una cocina profesional grande: al principio una sola persona puede hacer todo en un mostrador, pero cuando llegan muchos clientes conviene separar estaciones (fríos, parrilla, postres) con comandas claras y un supervisor que detecte rápido dónde se está atorando un pedido.',
     sections: [
       {
-        heading: 'Monolito modular, microservicios y serverless: ponderar trade-offs reales',
+        heading: '¿Una sola pieza ordenada o varios servicios separados?',
         body:
-          'Los microservicios prometen despliegues independientes y escalado granular por dominio, pero introducen un costo operativo considerable: latencia de red, fallos parciales, transacciones distribuidas, múltiples pipelines de CI/CD y trazabilidad compleja. Por eso, la tendencia madura de la industria recomienda iniciar con un *monolito modular*: una única unidad desplegable dividida internamente en módulos con límites de dominio claros, interfaces explícitas y sin compartir tablas a ciegas.\n\n' +
+          'Los microservicios (partir el servidor en muchas mini-aplicaciones independientes) suenan atractivos porque cada una se actualiza y crece por separado, pero traen mucho trabajo extra: mensajes que viajan por red, fallas a medias, varios pipelines y seguimiento más difícil. Por eso hoy se recomienda empezar con un *monolito modular*: una sola aplicación desplegada junta, pero ordenada por dentro en módulos claros con fronteras bien definidas y sin mezclar sus tablas a ciegas.\n\n' +
           'Un monolito modular permite iterar rápido con un equipo pequeño o mediano y refactorizar fronteras de negocio con seguridad de tipos. Solo conviene extraer un microservicio cuando existe una necesidad comprobada: un dominio con perfil de escalado radicalmente distinto (ej. transcodificación de video), requisitos regulatorios de aislamiento o múltiples equipos bloqueándose al desplegar.\n\n' +
           'Por otro lado, la arquitectura *serverless* (funciones FaaS y servicios administrados) resulta óptima para cargas intermitentes, webhooks, tareas programadas y prototipos con bajo tráfico inicial, pagando solo por ejecución. Su contrapartida incluye *cold starts*, límites de duración y posible dependencia del proveedor (*vendor lock-in*) si la lógica de negocio se acopla demasiado a APIs propietarias.',
         keyPoints: [
@@ -650,9 +666,9 @@ export async function handleCmsWebhook(req: Request, res: Response, rawBody: Buf
         ],
       },
       {
-        heading: 'Comunicación entre servicios: REST, GraphQL, gRPC y eventos asíncronos',
+        heading: 'Formas en que las piezas del sistema se pasan mensajes',
         body:
-          'No existe un protocolo superior para todos los escenarios. REST sobre HTTP/JSON es el estándar más interoperable para APIs públicas, CRUDs y caché HTTP nativa en CDN. GraphQL destaca cuando múltiples clientes (web, móvil, paneles) necesitan vistas compuestas muy distintas y desean evitar *over-fetching* o *under-fetching* en un único viaje de red; sin embargo, exige controlar profundidad de consultas, caché y el problema N+1 con DataLoaders.\n\n' +
+          'Así como no usas la misma carta formal para saludar a un amigo que para firmar un contrato, tampoco hay una única forma de comunicar servicios. REST sobre HTTP/JSON es el estándar más fácil y compatible para APIs públicas, operaciones básicas y caché en navegador o CDN. GraphQL resulta útil cuando distintos clientes (web, móvil, paneles) necesitan combinaciones muy diferentes de datos y quieren pedir justo lo que les falta en un solo viaje; a cambio, obliga a controlar qué tan complejas son las consultas, cómo se cachean y evitar repetir lecturas (problema N+1) con DataLoaders.\n\n' +
           'En comunicación interna servicio-a-servicio de alto rendimiento, gRPC (sobre HTTP/2 y Protocol Buffers binarios) ofrece contratos estrictos, menor tamaño de mensaje y streaming bidireccional. Cuando la operación no requiere respuesta inmediata —como enviar facturas, procesar imágenes o actualizar estadísticas— conviene desacoplar mediante eventos asíncronos y colas de mensajes (RabbitMQ, Kafka, SQS), mejorando la resiliencia ante caídas temporales del consumidor.\n\n' +
           'En ecosistemas multicanal, el patrón **BFF (Backend for Frontend)** interpone una capa delgada detrás del API Gateway específica para cada tipo de cliente (un BFF móvil ligero que agrega datos y comprime payloads, y un BFF web con vistas más ricas), evitando inflar los microservicios internos con lógica de presentación.',
         keyPoints: [
@@ -707,9 +723,9 @@ type Mutation {
         },
       },
       {
-        heading: 'Observabilidad moderna: los tres pilares, Correlation ID y SLOs',
+        heading: 'Vigilar la salud del sistema para detectar fallas a tiempo',
         body:
-          'En un sistema compuesto por varios servicios, revisar logs aislados en una sola máquina deja de funcionar. La observabilidad permite entender el estado interno del sistema a partir de sus salidas externas usando tres pilares complementarios: **logs estructurados** (eventos discretos en JSON con contexto), **métricas** (series numéricas agregables como latencia p95, tasa de error y saturación) y **trazas distribuidas** (recorrido completo de una petición a través de gateway, BFF, servicios y base de datos).\n\n' +
+          'Cuando un sistema tiene varias piezas trabajando juntas, revisar mensajes sueltos en una sola computadora ya no alcanza. La observabilidad es simplemente tener buenos tableros e historiales para entender qué pasa por dentro sin adivinar, apoyándose en tres herramientas complementarias: **logs estructurados** (bitácora de eventos en JSON con contexto), **métricas** (números que muestran velocidad, errores y carga) y **trazas distribuidas** (el mapa completo del viaje de una petición a través de gateway, BFF, servicios y base de datos).\n\n' +
           'El pegamento práctico que puedes aplicar desde hoy es propagar un `x-correlation-id` (o `traceparent` siguiendo el estándar W3C Trace Context) desde la primera petición en el gateway hacia cada servicio, consulta y evento en cola. Así, cuando un usuario reporta un fallo, filtrar por ese único identificador reconstruye toda la historia de la transacción.\n\n' +
           'Para alinear ingeniería con negocio se definen **SLI** (indicador medible, ej. porcentaje de peticiones HTTP exitosas menores a 300 ms) y **SLO** (objetivo interno, ej. 99.9% mensual). Medir estos objetivos evita alertas ruidosas y ayuda a decidir con datos cuándo priorizar confiabilidad frente a nuevas funcionalidades.',
         keyPoints: [
@@ -820,11 +836,15 @@ export function observabilityMiddleware(req: Request, res: Response, next: NextF
   'p4-mysql-relational': {
     topicId: 'p4-mysql-relational',
     readingMinutes: 24,
+    simpleExplanation:
+      'MySQL es una base de datos relacional que guarda información muy ordenada en tablas conectadas entre sí, ideal para usuarios, productos, inscripciones o pagos. Sirve para almacenar miles o millones de datos sin repetirlos y encontrarlos con rapidez y exactitud.',
+    realLifeAnalogy:
+      'Imagina varias hojas de cálculo inteligentes conectadas entre sí: en una tienes la lista de alumnos, en otra las materias y en otra las inscripciones usando solo el número de folio. Si cambia el correo de un alumno, lo actualizas en una sola casilla y todo el sistema se entera.',
     sections: [
       {
-        heading: 'Modelado relacional, normalización (1FN–3FN) e integridad referencial',
+        heading: 'Organizar tus datos en tablas conectadas sin repetirlos',
         body:
-          'El modelo relacional organiza la información en tablas con filas y columnas vinculadas mediante llaves primarias (`PRIMARY KEY`) y foráneas (`FOREIGN KEY`). Normalizar hasta la Tercera Forma Normal (3FN) elimina redundancias destructivas: en 1FN cada celda guarda un valor atómico; en 2FN los atributos dependen de toda la llave primaria (clave en tablas compuestas); y en 3FN ningún atributo no clave depende transitivamente de otro atributo no clave.\n\n' +
+          'El modelo relacional funciona como varias tablas ordenadas en filas y columnas que se conectan usando identificadores únicos (`PRIMARY KEY`) y referencias a otra tabla (`FOREIGN KEY`). Normalizar hasta la Tercera Forma Normal (3FN) es una serie de reglas simples para no repetir información innecesaria: en 1FN cada casilla guarda un solo dato; en 2FN los datos dependen de toda la llave principal (útil cuando se combinan dos columnas); y en 3FN ningún dato común depende de otro dato común.\n\n' +
           'Normalizar importa porque evita anomalías de inserción, actualización y borrado. Si el nombre y correo del profesor se repitieran en cada inscripción, corregir una errata obligaría a actualizar miles de filas y cualquier fallo dejaría el sistema inconsistente. Separar entidades (`students`, `courses`, `enrollments`) y delegar las reglas críticas al motor (`NOT NULL`, `UNIQUE`, `CHECK`, `FOREIGN KEY`) protege los datos incluso si dos aplicaciones distintas escriben en la misma base.\n\n' +
           'También conviene elegir tipos de datos precisos: `DECIMAL(10,2)` para importes monetarios (nunca `FLOAT` por errores de redondeo binario), `DATETIME`/`TIMESTAMP` en UTC para fechas y `CHAR`/`VARCHAR` con `utf8mb4` para soportar correctamente acentos y emojis.',
         keyPoints: [
@@ -870,9 +890,9 @@ CREATE TABLE enrollments (
         },
       },
       {
-        heading: 'Consultas analíticas con JOIN, CTEs y Window Functions',
+        heading: 'Cómo hacer preguntas y reportes combinando tablas',
         body:
-          'Una ventaja enorme de SQL moderno (MySQL 8+) es expresar transformaciones y reportes complejos directamente donde residen los datos, evitando traer miles de filas a Node.js para agruparlas en memoria. Los `INNER JOIN` devuelven coincidencias exactas entre tablas, mientras que `LEFT JOIN` conserva filas del lado izquierdo incluso sin correspondencia (ideal para detectar materias sin alumnos inscritos).\n\n' +
+          'Una gran ventaja de SQL moderno (MySQL 8+) es pedir resúmenes y reportes directamente a la base de datos donde ya viven los datos, en vez de descargar miles de filas a Node.js para hacer sumas a mano. Los `INNER JOIN` cruzan tablas devolviendo solo lo que coincide en ambos lados, mientras que `LEFT JOIN` conserva todas las filas de la tabla izquierda aunque no tengan pareja (ideal para ver materias sin alumnos inscritos).\n\n' +
           'Las *Common Table Expressions* (`WITH ... AS`) reemplazan subconsultas anidadas difíciles de leer por pasos lógicos encadenados y reutilizables. A su vez, las *window functions* (`ROW_NUMBER()`, `RANK()`, `SUM() OVER(...)`, `LAG()`) calculan rankings, acumulados o comparativas contra filas vecinas sin colapsar el resultado como lo hace `GROUP BY`.\n\n' +
           'En aplicaciones backend, el problema de rendimiento más habitual es el **N+1**: ejecutar 1 consulta para listar N registros y luego N consultas adicionales dentro de un bucle para obtener sus relaciones. Resolverlo mediante `JOIN` o consultas agrupadas con `WHERE id IN (...)` reduce drásticamente los viajes de red.',
         keyPoints: [
@@ -914,9 +934,9 @@ ORDER BY course_code, rank_in_course;`,
         },
       },
       {
-        heading: 'Índices B-Tree, análisis con EXPLAIN y optimización de consultas',
+        heading: 'Hacer búsquedas rápidas con índices y revisar el rendimiento',
         body:
-          'Sin un índice adecuado, MySQL debe realizar un *full table scan* (`type: ALL`), leyendo cada fila de la tabla desde disco o memoria para descartar las que no cumplen el filtro. Un índice B-Tree ordena las claves en un árbol balanceado permitiendo búsquedas en tiempo logarítmico `O(log n)`. En índices compuestos, la **regla del prefijo más a la izquierda** determina qué consultas pueden aprovecharlo: un índice `(term, course_id, status)` acelera filtros por `(term)`, `(term, course_id)` o los tres, pero no ayuda a una búsqueda que solo filtre por `status`.\n\n' +
+          'Un índice funciona igual que el índice al final de un libro: sin él, MySQL tiene que hojear página por página toda la tabla (*full table scan*, `type: ALL`) para encontrar lo que buscas. Un índice B-Tree ordena las claves en una estructura de árbol para saltar casi directo al resultado en tiempo logarítmico `O(log n)`. En índices que combinan varias columnas, la **regla del prefijo más a la izquierda** decide qué consultas se aprovechan: un índice `(term, course_id, status)` acelera búsquedas por `(term)`, `(term, course_id)` o los tres juntos, pero no ayuda si solo buscas por `status`.\n\n' +
           'El orden óptimo de columnas en un índice compuesto suele seguir la heurística ESR (*Equality, Sort, Range*): primero columnas comparadas por igualdad (`=`), luego columnas de `ORDER BY`, y al final filtros de rango (`>`, `BETWEEN`). Además, nunca envuelvas la columna indexada en una función (`WHERE YEAR(created_at) = 2026`), porque impide usar el árbol B-Tree; escribe un rango equivalente (`created_at >= "2026-01-01" AND created_at < "2027-01-01"`).\n\n' +
           'Antes de "adivinar" índices, inspecciona la consulta con `EXPLAIN` (o `EXPLAIN ANALYZE` en MySQL 8+). Cada índice extra acelera lecturas pero penaliza `INSERT`, `UPDATE` y `DELETE` y ocupa memoria en el InnoDB Buffer Pool, por lo que deben crearse solo para consultas reales y frecuentes.',
         keyPoints: [
@@ -956,9 +976,9 @@ WHERE term = '2026B' AND course_id = 42 AND status = 'active';`,
         },
       },
       {
-        heading: 'Transacciones ACID, seguridad contra SQL Injection y respaldos',
+        heading: 'Operaciones seguras todo-o-nada, protección y respaldos',
         body:
-          'Una transacción agrupa múltiples operaciones SQL para que se comporten como una unidad indivisible regida por las propiedades **ACID**: Atomicidad (todo o nada), Consistencia (las restricciones siempre se cumplen), Aislamiento (las transacciones concurrentes no corrompen sus lecturas intermedias) y Durabilidad (tras un `COMMIT`, los datos sobreviven a un corte eléctrico). Cuando dos estudiantes intentan tomar el último cupo en el mismo milisegundo, usar `SELECT ... FOR UPDATE` dentro de una transacción evita condiciones de carrera (*race conditions*).\n\n' +
+          'Una transacción agrupa varios pasos en SQL para que ocurran todos juntos o no ocurra ninguno —por ejemplo, restar un cupo y registrar al alumno al mismo tiempo— siguiendo las reglas **ACID**: Atomicidad (todo o nada), Consistencia (las reglas siempre se respetan), Aislamiento (dos personas al mismo tiempo no se estropean el dato) y Durabilidad (tras confirmar con `COMMIT`, el cambio sigue ahí aunque se vaya la luz). Si dos estudiantes piden el último lugar en el mismo instante, usar `SELECT ... FOR UPDATE` dentro de la transacción evita que ambos lo aparten (*race condition*).\n\n' +
           'En seguridad, la SQL Injection ocurre cuando se concatenan cadenas provenientes del usuario directamente en la consulta SQL. La defensa definitiva y universal consiste en usar **consultas parametrizadas** (*prepared statements*) en las cuales el driver envía el SQL y los valores por separado, impidiendo que un dato cambie la sintaxis de la consulta. Para respaldos lógicos, `mysqldump --single-transaction` permite obtener copias consistentes de tablas InnoDB sin bloquear lecturas ni escrituras.',
         keyPoints: [
           'Mantén las transacciones lo más cortas posible: nunca hagas llamadas HTTP externas ni esperas de usuario entre `START TRANSACTION` y `COMMIT`.',
@@ -1036,11 +1056,15 @@ WHERE term = '2026B' AND course_id = 42 AND status = 'active';`,
   'p4-mongodb-nosql': {
     topicId: 'p4-mongodb-nosql',
     readingMinutes: 21,
+    simpleExplanation:
+      'MongoDB es una base de datos que guarda la información como documentos flexibles en lugar de tablas rígidas, lo cual facilita trabajar con datos que cambian de forma o vienen anidados. Es muy útil para catálogos variados, perfiles, historiales de pedidos o registros de sensores.',
+    realLifeAnalogy:
+      'Si MySQL son hojas de cálculo con columnas fijas, MongoDB es un archivero lleno de carpetas individuales: dentro de la carpeta de un pedido guardas la nota, la dirección y los artículos comprados juntos, y aunque un expediente tenga notas extra, no necesitas cambiar las demás carpetas.',
     sections: [
       {
-        heading: 'Pensar en documentos: embed vs reference orientado a consultas',
+        heading: 'Guardar datos juntos o separados según cómo los buscas',
         body:
-          'El mayor cambio mental al pasar de MySQL a MongoDB es que en el mundo relacional modelas primero las entidades normalizadas y luego descubres cómo unirlas; en MongoDB modelas según **cómo lee y escribe tu aplicación**. "Los datos que se acceden juntos deben almacenarse juntos" en documentos BSON (JSON binario con soporte para fechas, `Decimal128`, `ObjectId` y arreglos).\n\n' +
+          'El mayor cambio al pasar de MySQL a MongoDB es la forma de pensar: en tablas relacionales primero separas todo y luego lo unes al consultar; en MongoDB diseñas tus documentos según **cómo lee y escribe tu aplicación**. La regla simple es que los datos que casi siempre se consultan juntos se guardan juntos en documentos BSON (un formato tipo JSON optimizado que también soporta fechas, `Decimal128`, `ObjectId` y listas).\n\n' +
           'Embeber subdocumentos (*embedding*) resulta ideal en relaciones `1:1` o `1:pocos` con crecimiento acotado (por ejemplo, la dirección de envío o los ítems de un pedido), porque leer el pedido completo toma una sola operación en disco y preserva un *snapshot* histórico del precio exacto pagado en ese momento.\n\n' +
           'Referenciar mediante `ObjectId` (*referencing*) conviene en relaciones `1:muchos` sin límite superior (comentarios masivos, eventos de telemetría) o `muchos:muchos` donde una misma entidad cambia frecuentemente y no deseas actualizar miles de copias embebidas. Recuerda también el límite rígido de **16 MB por documento** en MongoDB: jamás permitas arreglos que crezcan indefinidamente dentro de un documento.',
         keyPoints: [
@@ -1051,9 +1075,9 @@ WHERE term = '2026B' AND course_id = 42 AND status = 'active';`,
         ],
       },
       {
-        heading: 'Validación con JSON Schema y evolución segura de esquemas',
+        heading: 'Mantener el orden aunque el esquema sea flexible',
         body:
-          'Que MongoDB tenga un esquema flexible (*schemaless*) no significa que deba carecer de reglas (*chaos-less*). Mezclar `price: "199"`, `price: 199` y `totalPrice: 199` en la misma colección rompe consultas, cálculos de agregación y clientes TypeScript. Para gobernar la calidad del dato directamente en el servidor, MongoDB soporta validación declarativa mediante `$jsonSchema`.\n\n' +
+          'Que MongoDB tenga un esquema flexible (*schemaless*) no significa aceptar cualquier dato revuelto. Si en la misma colección mezclas `price: "199"`, `price: 199` y `totalPrice: 199`, tarde o temprano se romperán tus búsquedas, tus sumas y tu interfaz. Para poner reglas claras directamente en la base de datos, MongoDB permite validar cada documento con `$jsonSchema`.\n\n' +
           'Usar `validationLevel: "strict"` y `validationAction: "error"` garantiza que ninguna inserción o actualización malformada entre a la colección. Además, al usar la propiedad `schemaVersion` dentro de cada documento (*Schema Versioning Pattern*), puedes evolucionar la estructura de tus documentos de forma gradual sin detener la aplicación ni correr migraciones bloqueantes sobre millones de registros.\n\n' +
           'Para valores monetarios en MongoDB evita `double` y utiliza `bsonType: "decimal"` (`Decimal128`) o enteros en centavos, garantizando precisión exacta en sumas y promedios dentro de los pipelines de agregación.',
         keyPoints: [
@@ -1105,9 +1129,9 @@ db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });`,
         },
       },
       {
-        heading: 'Aggregation Pipeline y optimización de índices (ESR, Multikey y TTL)',
+        heading: 'Resumir datos por pasos y acelerar tus búsquedas',
         body:
-          'El *Aggregation Framework* procesa documentos a través de una secuencia de etapas declarativas (`$match`, `$project`, `$unwind`, `$group`, `$sort`, `$limit`). Al igual que en SQL, el orden de las etapas define el rendimiento: colocar `$match` y `$project` al inicio reduce de inmediato el volumen de documentos y campos que fluyen hacia etapas costosas como `$unwind` o `$group`, y permite que MongoDB utilice índices B-Tree en la primera etapa.\n\n' +
+          'El *Aggregation Framework* funciona como una línea de armado por pasos (`$match`, `$project`, `$unwind`, `$group`, `$sort`, `$limit`): primero filtras lo que sirve, luego eliges campos, desagrupas listas si hace falta y al final calculas totales u ordenas. Igual que en SQL, el orden importa mucho: filtrar con `$match` y recortar campos con `$project` al principio reduce el trabajo de los pasos pesados y deja que MongoDB use sus índices desde el inicio.\n\n' +
           'El orden óptimo para índices compuestos en MongoDB sigue la regla **ESR**: primero campos con filtros de **Igualdad**, luego campos de **Ordenamiento (`sort`)**, y al final campos de **Rango** (`$gte`, `$lt`, `$ne`). Cuando creas un índice sobre un arreglo (por ejemplo `items.category`), MongoDB genera automáticamente un índice *multikey* con una entrada por cada elemento del arreglo.\n\n' +
           'Los índices **TTL** (*Time-To-Live*) son exclusivos de campos `Date` y permiten que un hilo en segundo plano elimine automáticamente sesiones expiradas, tokens de un solo uso o logs temporales sin programar tareas cron manuales.',
         keyPoints: [
@@ -1241,11 +1265,15 @@ db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });`,
   'p4-bigdata-decisions': {
     topicId: 'p4-bigdata-decisions',
     readingMinutes: 20,
+    simpleExplanation:
+      'Big Data para tomar decisiones consiste en reunir enormes cantidades de registros, limpiar errores y convertirlos en resúmenes claros que ayuden a entender qué está pasando. En lugar de adivinar, permite detectar tendencias, problemas y oportunidades con datos reales.',
+    realLifeAnalogy:
+      'Es como agarrar las cajas con miles de tickets de venta de todo el año en una tienda, tirar los que están rotos o repetidos y preparar un resumen de una página para el dueño mostrando qué productos se venden más, en qué horarios y dónde se pierde dinero.',
     sections: [
       {
-        heading: 'OLTP vs OLAP, las 5 V del Big Data y arquitectura Lakehouse',
+        heading: 'Separar la operación diaria de los análisis grandes',
         body:
-          'Una base de datos transaccional (**OLTP**, como MySQL o MongoDB en producción) está optimizada para miles de lecturas y escrituras pequeñas y concurrentes con baja latencia (crear un pedido, actualizar un perfil). Ejecutar reportes analíticos pesados que barren años de historia sobre esa misma instancia degrada la experiencia de los usuarios en vivo. Para eso existen los sistemas analíticos (**OLAP**), generalmente columnares (BigQuery, ClickHouse, DuckDB, Snowflake), diseñados para leer millones de filas y agregar pocas columnas a alta velocidad.\n\n' +
+          'Una base de datos pensada para el día a día (**OLTP**, como MySQL o MongoDB en producción) está hecha para responder muy rápido a tareas pequeñas y constantes: crear un pedido o editar un perfil. Si lanzas ahí mismo reportes pesados que revisan años completos de historial, la aplicación se pone lenta para los usuarios. Por eso se usan sistemas separados para análisis (**OLAP**, como BigQuery, ClickHouse, DuckDB o Snowflake), optimizados para leer millones de filas y resumir pocas columnas en segundos.\n\n' +
           'El ecosistema Big Data suele describirse con las **5 V**: *Volumen* (escala), *Velocidad* (flujo en tiempo real o lotes rápidos), *Variedad* (tablas, JSON, logs, eventos IoT), *Veracidad* (calidad y confiabilidad del dato) y *Valor* (impacto real en decisiones). De nada sirve escalar volumen y velocidad si los datos carecen de veracidad o no responden a ninguna pregunta de negocio.\n\n' +
           'A nivel arquitectónico, un **Data Warehouse** almacena datos estructurados ya modelados para BI (*schema-on-write*); un **Data Lake** guarda archivos crudos variados en almacenamiento de objetos barato (*schema-on-read*); y el **Lakehouse** moderno (ej. Parquet + Delta Lake o Apache Iceberg) combina el bajo costo del lake con transacciones ACID, versionado y consultas SQL rápidas del warehouse.',
         keyPoints: [
@@ -1256,9 +1284,9 @@ db.sessions.createIndex({ createdAt: 1 }, { expireAfterSeconds: 86400 });`,
         ],
       },
       {
-        heading: 'Pipelines ETL/ELT, calidad del dato y ventanas temporales',
+        heading: 'Limpiar, ordenar y agrupar datos antes de sacar conclusiones',
         body:
-          'En un flujo tradicional **ETL** (*Extract, Transform, Load*), los datos se transforman en un servidor intermedio antes de cargarse al destino. En el enfoque moderno **ELT** (*Extract, Load, Transform*), los datos crudos aterrizan primero en la capa Bronze del warehouse o lake (preservando el historial auditable si cambia una regla de negocio) y luego se transforman dentro del propio motor analítico mediante SQL versionado (por ejemplo con dbt).\n\n' +
+          'Antes de mostrar gráficas hay que mover y limpiar los datos, algo que se conoce como tuberías de datos (**ETL/ELT**). En el método clásico **ETL** (*Extraer, Transformar, Cargar*) los datos se limpian en un paso intermedio antes de guardarlos. En el enfoque moderno **ELT** (*Extraer, Cargar, Transformar*) primero guardas una copia fiel de los datos originales en una capa inicial (Bronze) —para poder volver a calcular si mañana cambia una regla— y luego los limpias con SQL versionado (por ejemplo con dbt).\n\n' +
           'La etapa más crítica de cualquier pipeline es la **veracidad**: los sistemas reales producen timestamps desordenados, sensores desconectados, registros duplicados por reintentos de red, nulos y valores físicamente imposibles (una temperatura de `999°C`). Cada transformación debe ser **idempotente** (reprocesar un día completo no debe duplicar métricas) y enviar registros inválidos a una tabla de cuarentena auditable en vez de descartarlos en silencio.\n\n' +
           'Para datos continuos o series temporales se agrupan eventos en **ventanas de tiempo**: ventanas fijas sin traslape (*tumbling windows*, ej. ingresos por hora exacta) o ventanas móviles (*sliding windows*, ej. promedio móvil de los últimos 60 minutos), fundamentales para suavizar ruido y detectar anomalías.',
         keyPoints: [
@@ -1319,9 +1347,9 @@ ORDER BY h.hour_bucket;`,
         },
       },
       {
-        heading: 'De métricas vanidosas a KPIs accionables, privacidad y narrativa de datos',
+        heading: 'Elegir indicadores útiles en lugar de números que solo adornan',
         body:
-          'Acumular gráficos llamativos no equivale a tomar buenas decisiones. Las *métricas vanidosas* (como "visitas acumuladas históricas" o "descargas totales") casi siempre suben y no orientan ninguna acción. Un buen **KPI** (Indicador Clave de Desempeño) responde a una decisión concreta, tiene meta y umbral, se expresa con denominador claro (por ejemplo, *tasa de conversión por sesión* o *retención al día 7* en lugar de "número de compras") y permite segmentar para diagnosticar causas.\n\n' +
+          'Llenar una pantalla de gráficas bonitas no garantiza mejores decisiones. Las *métricas vanidosas* (como "visitas acumuladas desde siempre" o "descargas totales") casi siempre suben, pero no te dicen qué hacer mañana. Un buen **KPI** (Indicador Clave de Desempeño) contesta una pregunta real, tiene una meta clara, se compara con un total (por ejemplo, *porcentaje de visitantes que sí compran* o *usuarios que vuelven a los 7 días*) y ayuda a encontrar qué corregir.\n\n' +
           'Además de la precisión estadística, un tablero honesto respeta la ética visual: iniciar ejes de barras en cero, evitar comparaciones engañosas sin normalizar por tamaño de muestra y señalar claramente cuándo un dato está incompleto o es una correlación sin causalidad comprobada.\n\n' +
           'Finalmente, la gobernanza y privacidad no son opcionales: anonimiza o pseudonimiza datos personales (PII como correo, teléfono o ubicación exacta) antes de cargarlos a la capa analítica, aplica control de acceso por equipo y define políticas de retención claras para cumplir regulaciones como LFPDPPP o GDPR.',
         keyPoints: [
