@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { CheckCircle2, Layers } from 'lucide-react';
+import { Calendar, CheckCircle2, Layers } from 'lucide-react';
 import { Badge, ProgressRing } from '../ui';
 import type { Phase, PhaseAccent, Topic, TopicProgress } from '../../types';
 import { TopicNode } from './TopicNode';
@@ -122,6 +122,12 @@ export function PhaseTrack({
                   <Layers className="h-3 w-3 text-zinc-500" />
                   {phase.ldswArea}
                 </span>
+                {phase.semestersRange && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-subtle bg-elevated px-2 py-0.5 font-mono text-[10px] text-zinc-300">
+                    <Calendar className="h-3 w-3 text-zinc-500" />
+                    {phase.semestersRange}
+                  </span>
+                )}
                 {isCompleted && (
                   <Badge variant="emerald" size="sm">
                     Completada

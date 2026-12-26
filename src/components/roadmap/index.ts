@@ -4,6 +4,7 @@ export type {
   RoadmapFiltersState,
   StatusFilter,
   DifficultyFilter,
+  SemesterFilter,
 } from './RoadmapFilters';
 export { TopicNode } from './TopicNode';
 export type { TopicNodeProps } from './TopicNode';

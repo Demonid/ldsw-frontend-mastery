@@ -95,7 +95,7 @@ export function PhaseBarChart({ data }: PhaseBarChartProps) {
             Progreso por Fase
           </h2>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Porcentaje ponderado en cada etapa del plan de ingeniería
+            Avance ponderado en las {data.length} {data.length === 1 ? 'fase' : 'fases'} de la Carrera Completa LDSW (8 semestres · 336 créditos)
           </p>
         </div>
         <span className="font-mono text-[11px] text-zinc-500">0% – 100%</span>

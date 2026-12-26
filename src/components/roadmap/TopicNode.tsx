@@ -144,10 +144,24 @@ export function TopicNode({
         {topic.title}
       </h4>
 
+      {topic.officialCourse && (
+        <p
+          title={topic.officialCourse}
+          className="mt-1 truncate font-mono text-[11px] text-zinc-500"
+        >
+          {topic.officialCourse}
+        </p>
+      )}
+
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         <Badge variant={DIFFICULTY_BADGE_VARIANT[topic.difficulty]} size="sm">
           {topic.difficulty}
         </Badge>
+        {topic.semester !== undefined && (
+          <Badge variant="indigo" size="sm">
+            Sem {topic.semester}
+          </Badge>
+        )}
         <span className="inline-flex items-center gap-1 font-mono text-[11px] text-zinc-400">
           <Clock className="h-3 w-3 text-zinc-500" />
           {topic.estimatedHours}h

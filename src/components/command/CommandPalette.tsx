@@ -63,6 +63,8 @@ const CATEGORY_LABELS: Record<Challenge['category'], string> = {
   'css-layout': 'CSS Layout',
   debugging: 'Debugging',
   'react-ts': 'React + TS',
+  'backend-db': 'Backend & BD',
+  'mobile-iot-cloud': 'Móvil, IoT & Cloud',
 };
 
 export function CommandPalette({
@@ -101,8 +103,8 @@ export function CommandPalette({
         id: 'action-roadmap',
         group: 'Acciones rápidas',
         title: 'Ir a Mapa de Ruta',
-        subtitle: 'Explorar fases y temas del plan LDSW',
-        keywords: 'roadmap mapa ruta fases temas curriculum',
+        subtitle: 'Explorar fases, semestres y materias de UDGVirtual',
+        keywords: 'roadmap mapa ruta fases semestres materias temas curriculum udg',
         badge: 'Navegar',
         icon: Map,
         accentClass: 'text-cyan-400',
@@ -112,8 +114,8 @@ export function CommandPalette({
         id: 'action-challenges',
         group: 'Acciones rápidas',
         title: 'Ir a Código Propio',
-        subtitle: 'Retos prácticos sin atajos ni IA',
-        keywords: 'retos challenges codigo propio practica',
+        subtitle: 'Retos prácticos de toda la carrera sin atajos ni IA',
+        keywords: 'retos challenges codigo propio practica backend mysql mongodb iot',
         badge: 'Navegar',
         icon: Code2,
         accentClass: 'text-emerald-400',
@@ -123,8 +125,8 @@ export function CommandPalette({
         id: 'action-projects',
         group: 'Acciones rápidas',
         title: 'Ir a Proyectos',
-        subtitle: 'Proyectos integradores y rúbricas técnicas',
-        keywords: 'proyectos capstone portafolio rubrica',
+        subtitle: 'Proyectos integradores I–VIII y rúbricas técnicas',
+        keywords: 'proyectos capstone portafolio rubrica integrador',
         badge: 'Navegar',
         icon: FolderGit2,
         accentClass: 'text-indigo-400',
@@ -170,17 +172,26 @@ export function CommandPalette({
         id: `topic-${topic.id}`,
         group: 'Temas' as const,
         title: topic.title,
-        subtitle: `Fase ${phase.number} · ${phase.shortTitle} · ${topic.estimatedHours}h`,
+        subtitle: [
+          `Fase ${phase.number} · ${phase.shortTitle}`,
+          topic.officialCourse ? topic.officialCourse : null,
+          `${topic.difficulty} · ${topic.estimatedHours}h`,
+        ]
+          .filter(Boolean)
+          .join(' · '),
         keywords: [
           topic.title,
           topic.summary,
           topic.tags.join(' '),
+          topic.officialCourse ?? '',
+          topic.formationArea ?? '',
+          topic.semester !== undefined ? `sem ${topic.semester} semestre ${topic.semester}` : '',
           phase.title,
           phase.shortTitle,
           `fase ${phase.number}`,
           topic.difficulty,
         ].join(' '),
-        badge: topic.difficulty,
+        badge: topic.semester !== undefined ? `Sem ${topic.semester}` : topic.difficulty,
         icon: BookOpen,
         accentClass:
           phase.accent === 'emerald'

@@ -29,7 +29,7 @@ export function MobileNav({
             <Terminal className="h-3.5 w-3.5" />
           </div>
           <span className="truncate text-sm font-semibold tracking-tight text-zinc-100">
-            LDSW Frontend
+            LDSW Mastery
           </span>
         </div>
 

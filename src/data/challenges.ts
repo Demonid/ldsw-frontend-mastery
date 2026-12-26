@@ -32,6 +32,18 @@ export const CHALLENGE_CATEGORY_META: Record<
     description:
       'Diseña componentes genéricos, hooks concurrentes y estados seguros en tiempo de compilación.',
   },
+  'backend-db': {
+    label: 'Back End, SQL y NoSQL',
+    shortLabel: 'Backend + DB',
+    description:
+      'Optimiza consultas en MySQL y MongoDB y blinda APIs REST contra inyección y fugas de datos.',
+  },
+  'mobile-iot-cloud': {
+    label: 'Móvil, IoT y Big Data',
+    shortLabel: 'IoT / Móvil',
+    description:
+      'Construye telemetría resiliente, sincronización offline-first y agregación de streams de eventos.',
+  },
 };
 
 function createChecklist(challengeId: string): ChallengeChecklistItem[] {
@@ -1500,5 +1512,1251 @@ export function describeAsyncState<T>(state: AsyncState<T>): string {
       'El usuario reinicia filtros (`RESET`) mientras el estado está en `error` o `success`: el reducer debe limpiar completamente `data`, `lastData` y `message` regresando a `{ status: "idle" }`.',
     ],
     checklist: createChecklist('ch-react-discriminated-fetch'),
+  },
+
+  // =========================================================================
+  // BACKEND + DB (3)
+  // =========================================================================
+  {
+    id: 'ch-be-mysql-query',
+    title: 'Optimización SQL en MySQL: JOIN, índice compuesto y sin subconsultas',
+    category: 'backend-db',
+    difficulty: 'Intermedio',
+    estimatedMinutes: 35,
+    objective:
+      'Reescribir una consulta lenta con subconsultas correlacionadas usando JOINs, agregación agrupada y un índice compuesto alineado con la regla leftmost prefix de InnoDB.',
+    prompt:
+      'Una vista administrativa de pedidos en MySQL 8 tarda más de 4.8 segundos con 250,000 registros porque ejecuta dos subconsultas correlacionadas por cada fila de `orders` y envuelve la fecha con `YEAR(o.created_at) = 2025`, lo cual impide usar índices (consulta no sargable). Reescribe la consulta eliminando las subconsultas correlacionadas con `INNER JOIN`/`LEFT JOIN` y `GROUP BY`, reemplaza la función sobre `created_at` por un rango semi-abierto indexable y define los índices compuestos exactos en InnoDB (incluyendo `EXPLAIN` esperado) para evitar `Using filesort` innecesario.',
+    starterCode: `-- Tablas aproximadas:
+-- customers (id, full_name, email, status)
+-- orders (id, customer_id, status, created_at)
+-- order_items (id, order_id, quantity, unit_price)
+
+-- Consulta lenta actual (~4.8s en 250k pedidos):
+SELECT
+  c.id,
+  c.full_name,
+  (
+    SELECT COUNT(*)
+    FROM orders o2
+    WHERE o2.customer_id = c.id
+      AND o2.status = 'paid'
+      AND YEAR(o2.created_at) = 2025
+  ) AS paid_orders,
+  (
+    SELECT COALESCE(SUM(oi.quantity * oi.unit_price), 0)
+    FROM order_items oi
+    WHERE oi.order_id IN (
+      SELECT o3.id
+      FROM orders o3
+      WHERE o3.customer_id = c.id
+        AND o3.status = 'paid'
+        AND YEAR(o3.created_at) = 2025
+    )
+  ) AS total_spent
+FROM customers c
+WHERE c.status = 'active'
+ORDER BY total_spent DESC
+LIMIT 20;
+
+-- Tarea:
+-- 1. Reescribe la consulta usando JOINs y agregación sin subconsultas correlacionadas.
+-- 2. Haz sargable el filtro de fecha (sin YEAR()).
+-- 3. Propón los CREATE INDEX compuestos óptimos para InnoDB.`,
+    language: 'sql',
+    hints: [
+      'En MySQL InnoDB, envolver una columna en `YEAR(o.created_at) = 2025` invalida el índice B-Tree. Usa un rango semi-abierto: `o.created_at >= \'2025-01-01 00:00:00\' AND o.created_at < \'2026-01-01 00:00:00\'`.',
+      'Si haces `JOIN order_items` antes de contar `orders`, `COUNT(*)` se multiplica por el número de ítems. Usa `COUNT(DISTINCT o.id)` o pre-agrega `order_items` en un CTE por `order_id`, y ordena columnas del índice compuesto con igualdad primero (`status`) y rango después (`created_at`).',
+    ],
+    solutionExplanation:
+      'Las subconsultas correlacionadas convierten el plan de ejecución en O(N × M): por cada cliente activo, MySQL vuelve a escanear `orders` y `order_items`. Además, aplicar `YEAR()` impide hacer *range scan* sobre el B-Tree. La refactorización combina tres principios de ingeniería MySQL: (1) un CTE (`order_totals`) que agrega `order_items` una sola vez por `order_id` evitando el producto cartesiano que inflaría `COUNT(*)`; (2) filtros de fecha sargables `[2025-01-01, 2026-01-01)` que aprovechan precisión de microsegundos y años bisiestos sin funciones; y (3) índices compuestos siguiendo la regla *equality before range* (`idx_orders_status_created_customer` y `idx_order_items_order_covering`) que permiten *covering index* en InnoDB sin acceder innecesariamente a las páginas del *clustered index*.',
+    solutionCode: `-- 1. Índices compuestos óptimos (igualdad -> rango -> columnas de cobertura)
+CREATE INDEX idx_customers_status_id
+  ON customers (status, id, full_name);
+
+CREATE INDEX idx_orders_status_created_customer
+  ON orders (status, created_at, customer_id, id);
+
+CREATE INDEX idx_order_items_order_covering
+  ON order_items (order_id, quantity, unit_price);
+
+-- 2. Consulta optimizada con CTE (sin subconsultas correlacionadas ni fan-out)
+WITH filtered_orders AS (
+  SELECT o.id, o.customer_id
+  FROM orders o
+  WHERE o.status = 'paid'
+    AND o.created_at >= '2025-01-01 00:00:00'
+    AND o.created_at <  '2026-01-01 00:00:00'
+),
+order_totals AS (
+  SELECT
+    oi.order_id,
+    SUM(oi.quantity * oi.unit_price) AS order_amount
+  FROM order_items oi
+  INNER JOIN filtered_orders fo ON fo.id = oi.order_id
+  GROUP BY oi.order_id
+)
+SELECT
+  c.id,
+  c.full_name,
+  COUNT(fo.id) AS paid_orders,
+  COALESCE(SUM(ot.order_amount), 0.00) AS total_spent
+FROM customers c
+INNER JOIN filtered_orders fo ON fo.customer_id = c.id
+LEFT JOIN order_totals ot ON ot.order_id = fo.id
+WHERE c.status = 'active'
+GROUP BY c.id, c.full_name
+ORDER BY total_spent DESC
+LIMIT 20;
+
+-- Verificación esperada con EXPLAIN ANALYZE:
+-- • type: range / ref en orders (sin ALL full table scan)
+-- • Using index en idx_order_items_order_covering (sin acceso extra a heap)
+-- • Sin "Dependent subquery" en el plan de ejecución.`,
+    edgeCases: [
+      'Usar `COUNT(oi.id)` o `COUNT(*)` después de unir `orders` con `order_items`: un pedido con 5 artículos se cuenta 5 veces si no pre-agregas `order_totals` o no usas `COUNT(DISTINCT fo.id)`.',
+      'Usar `BETWEEN \'2025-01-01\' AND \'2025-12-31\'` sobre una columna `DATETIME`: excluye silenciosamente todos los pedidos del 31 de diciembre después de las `00:00:00`.',
+      'Pedidos pagados sin filas en `order_items` (por ejemplo, migración parcial o cupón 100%): `LEFT JOIN order_totals` con `COALESCE(..., 0.00)` evita perder el pedido del conteo o propagar `NULL` en `SUM`.',
+    ],
+    checklist: [
+      {
+        id: 'ch-be-mysql-query-c1',
+        label: 'Eliminé las subconsultas correlacionadas y evité inflar COUNT(*)',
+      },
+      {
+        id: 'ch-be-mysql-query-c2',
+        label: 'Reemplacé YEAR(created_at) por un rango semi-abierto sargable',
+      },
+      {
+        id: 'ch-be-mysql-query-c3',
+        label: 'Definí índices compuestos ordenados igualdad -> rango -> cobertura',
+      },
+    ],
+  },
+
+  {
+    id: 'ch-be-mongo-agg',
+    title: 'Pipeline de agregación MongoDB sin $lookup innecesario',
+    category: 'backend-db',
+    difficulty: 'Intermedio',
+    estimatedMinutes: 35,
+    objective:
+      'Construir un pipeline eficiente con `$match`, `$unwind`, `$group` y `$project` aprovechando datos embebidos (pattern Extended Reference) y evitando `$lookup` costosos.',
+    prompt:
+      'En una plataforma educativa en MongoDB, cada documento de `enrollments` ya embebe el resumen del curso (`courseSnapshot: { id, title, category }`) y el arreglo `modules` con progreso y calificación. El reporte actual trae todos los documentos a Node.js y además ejecuta un `$lookup` contra `courses` en memoria, saturando RAM y tiempo de respuesta. Escribe la función `buildCategoryReportPipeline(fromDate, toDate)` que devuelva el top 5 de categorías con total de inscripciones completadas, tasa promedio de finalización, promedio de calificación (solo módulos aprobados) y `coursesCount` único, usando exclusivamente etapas nativas del Aggregation Framework sin `$lookup`.',
+    starterCode: `/**
+ * Estructura de documento en colección \`enrollments\`:
+ * {
+ *   _id: ObjectId,
+ *   studentId: ObjectId,
+ *   status: 'active' | 'completed' | 'dropped',
+ *   enrolledAt: Date,
+ *   courseSnapshot: { id: 'c-101', title: 'React TS', category: 'Frontend' },
+ *   modules: [
+ *     { moduleId: 'm1', completed: true, score: 94 },
+ *     { moduleId: 'm2', completed: false, score: null }
+ *   ]
+ * }
+ */
+
+/**
+ * Pipeline ineficiente actual:
+ * - No filtra al inicio (collection scan completo)
+ * - Usa $lookup innecesario contra \`courses\`
+ * - Calcula promedios en JavaScript trayendo miles de documentos
+ */
+export function buildCategoryReportPipeline(fromDate, toDate) {
+  return [
+    {
+      $lookup: {
+        from: 'courses',
+        localField: 'courseSnapshot.id',
+        foreignField: 'code',
+        as: 'courseDoc',
+      },
+    },
+    { $match: { enrolledAt: { $gte: fromDate, $lte: toDate } } },
+  ];
+}`,
+    language: 'javascript',
+    hints: [
+      'Coloca `$match` siempre como primera etapa para activar el índice compuesto `{ status: 1, enrolledAt: 1 }` y proyecta solo los campos necesarios antes de agrupar.',
+      'Evita `$unwind` si puedes calcular métricas por documento con `$filter` y `$avg` dentro de `$project`/`$addFields`; luego usa `$group` con `$addToSet` (y `$size` en el `$project` final) para contar cursos únicos sin `$lookup`.',
+    ],
+    solutionExplanation:
+      'En MongoDB, ejecutar `$lookup` antes de `$match` fuerza una unión documento a documento sobre toda la colección, ignorando que el patrón *Extended Reference* ya embebió `courseSnapshot.category` y `courseSnapshot.id` dentro de `enrollments` precisamente para acelerar lecturas analíticas. Al filtrar primero por `{ status, enrolledAt }` (respaldado por un índice compuesto) y reducir `modules` con operadores de arreglo (`$filter`, `$size`, `$avg`) sin explotar documentos vía `$unwind`, el consumo de memoria RAM baja drásticamente y se evita multiplicar erróneamente el conteo de inscripciones. Finalmente, `$group` consolida por categoría, `$addToSet` recolecta IDs únicos de curso, `$project` formatea y redondea con `$round`, y `$sort` + `$limit` retornan únicamente el top 5.',
+    solutionCode: `/**
+ * Índice recomendado en MongoDB:
+ * db.enrollments.createIndex({
+ *   status: 1,
+ *   enrolledAt: 1,
+ *   'courseSnapshot.category': 1,
+ * });
+ *
+ * @param {Date} fromDate
+ * @param {Date} toDate
+ * @returns {Record<string, unknown>[]}
+ */
+export function buildCategoryReportPipeline(fromDate, toDate) {
+  return [
+    // 1. Filtrado temprano indexable (reduce documentos antes de calcular)
+    {
+      $match: {
+        status: { $in: ['active', 'completed'] },
+        enrolledAt: { $gte: fromDate, $lt: toDate },
+        'courseSnapshot.category': { $type: 'string', $ne: '' },
+      },
+    },
+    // 2. Reducción de arreglos en el mismo documento (sin multiplicar filas con $unwind)
+    {
+      $project: {
+        _id: 0,
+        category: '$courseSnapshot.category',
+        courseId: '$courseSnapshot.id',
+        isCompleted: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] },
+        totalModules: { $size: { $ifNull: ['$modules', []] } },
+        completedModules: {
+          $size: {
+            $filter: {
+              input: { $ifNull: ['$modules', []] },
+              as: 'mod',
+              cond: { $eq: ['$$mod.completed', true] },
+            },
+          },
+        },
+        avgApprovedScore: {
+          $avg: {
+            $map: {
+              input: {
+                $filter: {
+                  input: { $ifNull: ['$modules', []] },
+                  as: 'mod',
+                  cond: {
+                    $and: [
+                      { $eq: ['$$mod.completed', true] },
+                      { $isNumber: '$$mod.score' },
+                      { $gte: ['$$mod.score', 60] },
+                    ],
+                  },
+                },
+              },
+              as: 'approved',
+              in: '$$approved.score',
+            },
+          },
+        },
+      },
+    },
+    // 3. Tasa de finalización segura contra división por cero
+    {
+      $addFields: {
+        completionRate: {
+          $cond: [
+            { $gt: ['$totalModules', 0] },
+            { $divide: ['$completedModules', '$totalModules'] },
+            0,
+          ],
+        },
+      },
+    },
+    // 4. Agregación por categoría sin $lookup
+    {
+      $group: {
+        _id: '$category',
+        totalEnrollments: { $sum: 1 },
+        completedEnrollments: { $sum: '$isCompleted' },
+        avgCompletionRate: { $avg: '$completionRate' },
+        avgApprovedScore: { $avg: '$avgApprovedScore' },
+        uniqueCourses: { $addToSet: '$courseId' },
+      },
+    },
+    // 5. Proyección limpia y métricas redondeadas
+    {
+      $project: {
+        _id: 0,
+        category: '$_id',
+        totalEnrollments: 1,
+        completedEnrollments: 1,
+        coursesCount: { $size: '$uniqueCourses' },
+        avgCompletionPct: {
+          $round: [{ $multiply: ['$avgCompletionRate', 100] }, 1],
+        },
+        avgApprovedScore: {
+          $cond: [
+            { $isNumber: '$avgApprovedScore' },
+            { $round: ['$avgApprovedScore', 2] },
+            null,
+          ],
+        },
+      },
+    },
+    { $sort: { completedEnrollments: -1, avgCompletionPct: -1 } },
+    { $limit: 5 },
+  ];
+}`,
+    edgeCases: [
+      'Un documento tiene `modules: []` o `modules` ausente: sin `$ifNull` y `$cond` para validar `totalModules > 0`, `$size` falla y `$divide` lanza error de división por cero.',
+      'Módulos con `score: null` o no aprobados (`< 60`): usar `$isNumber` antes de promediar impide que valores nulos o strings mal tipados distorsionen el promedio.',
+      'Categoría con millones de cursos distintos: `$addToSet` dentro de `$group` puede acercarse al límite BSON de 16 MB; para cardinalidad extrema conviene agrupar primero por `{ category, courseId }` y luego contar por `category`.',
+    ],
+    checklist: [
+      {
+        id: 'ch-be-mongo-agg-c1',
+        label: 'Puse $match como primera etapa alineada a un índice compuesto',
+      },
+      {
+        id: 'ch-be-mongo-agg-c2',
+        label: 'Eliminé $lookup aprovechando courseSnapshot embebido',
+      },
+      {
+        id: 'ch-be-mongo-agg-c3',
+        label: 'Protegí $size/$divide/$avg contra arreglos vacíos y scores nulos',
+      },
+    ],
+  },
+
+  {
+    id: 'ch-be-rest-security',
+    title: 'Blindaje de endpoint REST en Node/TS contra SQLi y fuga de datos',
+    category: 'backend-db',
+    difficulty: 'Avanzado',
+    estimatedMinutes: 40,
+    objective:
+      'Corregir vulnerabilidades OWASP (SQL Injection, fuga de hashes/stacktraces y ausencia de validación) en un handler REST usando prepared statements, DTOs seguros y códigos HTTP precisos.',
+    prompt:
+      'El siguiente handler `handleGetUserProfile` en Node/TypeScript concatena parámetros de query directamente en SQL, selecciona `SELECT *` (exponiendo `password_hash`, `reset_token` y `internal_notes`), devuelve HTTP `200` incluso cuando el usuario no existe y expone el `error.stack` al cliente en fallos internos. Refactorízalo sin usar `any`: valida entrada estrictamente (`id` numérico positivo o UUID según contrato), exige autorización básica (usuario autenticado o rol `admin`), ejecuta una consulta parametrizada (`?` o `$1`) con columnas explícitas, mapea a un DTO público y devuelve códigos HTTP semánticos (`400`, `401`, `403`, `404`, `200`, `500`).',
+    starterCode: `interface DbClient {
+  query: (sql: string, params?: readonly unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
+}
+
+interface HttpRequest {
+  params: Record<string, string | undefined>;
+  headers: Record<string, string | undefined>;
+}
+
+interface HttpResponse {
+  status: number;
+  body: Record<string, unknown>;
+}
+
+// Endpoint VULNERABLE:
+export async function handleGetUserProfile(
+  req: HttpRequest,
+  db: DbClient
+): Promise<HttpResponse> {
+  try {
+    const userId = req.params.id ?? '';
+    // Bug 1: SQL Injection por concatenación directa
+    // Bug 2: SELECT * filtra password_hash y tokens internos
+    const sql = "SELECT * FROM users WHERE id = '" + userId + "'";
+    const result = await db.query(sql);
+
+    // Bug 3: Devuelve 200 aunque no exista el usuario
+    return {
+      status: 200,
+      body: { user: result.rows[0] ?? null },
+    };
+  } catch (err) {
+    // Bug 4: Fuga de stacktrace y detalles internos de BD
+    const message = err instanceof Error ? err.stack ?? err.message : String(err);
+    return {
+      status: 500,
+      body: { error: message },
+    };
+  }
+}`,
+    language: 'typescript',
+    hints: [
+      'Nunca confíes en `req.params.id` ni uses `SELECT *`. Valida el formato con una expresión regular estricta (p. ej. UUID v4 o entero positivo) antes de tocar la base de datos y solicita únicamente columnas públicas explícitas.',
+      'Implementa un type guard para la fila devuelta por el driver SQL, verifica propiedad/rol (`auth.sub === targetId || auth.role === \'admin\'`) devolviendo `401`/`403` según corresponda, y registra el error completo solo en un logger de servidor devolviendo `{ error: \'INTERNAL_ERROR\' }` al cliente.',
+    ],
+    solutionExplanation:
+      'Concatenar strings en SQL permite ataques triviales como `id=1\' OR \'1\'=\'1`, exponiendo la tabla entera. Usar *prepared statements* (`WHERE id = ?` o `$1`) separa por completo la estructura sintáctica de la consulta de los datos proporcionados por el usuario. Además, la seguridad en profundidad exige cuatro capas adicionales presentes en la solución: (1) validación estricta de sintaxis (`400 Bad Request`) antes de consumir conexiones de BD; (2) verificación explícita de autenticación (`401`) y autorización contra IDOR (`403 Forbidden`); (3) proyección mínima en SQL y mapeo explícito a `PublicUserDto` para impedir fuga de credenciales incluso si el esquema agrega columnas sensibles mañana; y (4) manejo de errores opaco al exterior con `requestId` para trazabilidad interna sin filtrar stack traces ni nombres de tablas.',
+    solutionCode: `export interface DbClient {
+  query: (
+    sql: string,
+    params: readonly unknown[]
+  ) => Promise<{ rows: readonly unknown[] }>;
+}
+
+export interface AuthContext {
+  userId: string;
+  role: 'student' | 'instructor' | 'admin';
+}
+
+export interface HttpRequest {
+  params: Record<string, string | undefined>;
+  auth: AuthContext | null;
+  requestId: string;
+}
+
+export interface HttpResponse<T = unknown> {
+  status: number;
+  body: T;
+  headers?: Record<string, string>;
+}
+
+export interface PublicUserDto {
+  id: string;
+  fullName: string;
+  email: string;
+  role: 'student' | 'instructor' | 'admin';
+  createdAt: string;
+}
+
+interface Logger {
+  error: (event: string, meta: Record<string, unknown>) => void;
+}
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidRole(value: unknown): value is PublicUserDto['role'] {
+  return value === 'student' || value === 'instructor' || value === 'admin';
+}
+
+function toPublicUserDto(row: unknown): PublicUserDto | null {
+  if (!isRecord(row)) return null;
+  const { id, full_name, email, role, created_at } = row;
+  if (
+    typeof id !== 'string' ||
+    typeof full_name !== 'string' ||
+    typeof email !== 'string' ||
+    !isValidRole(role) ||
+    (typeof created_at !== 'string' && !(created_at instanceof Date))
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    fullName: full_name,
+    email,
+    role,
+    createdAt: created_at instanceof Date ? created_at.toISOString() : created_at,
+  };
+}
+
+export async function handleGetUserProfile(
+  req: HttpRequest,
+  db: DbClient,
+  logger: Logger
+): Promise<HttpResponse<Record<string, unknown>>> {
+  const securityHeaders = {
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  };
+
+  // 1. Autenticación
+  if (!req.auth) {
+    return {
+      status: 401,
+      headers: securityHeaders,
+      body: { code: 'UNAUTHORIZED', message: 'Se requiere sesión válida.' },
+    };
+  }
+
+  // 2. Validación estricta de entrada
+  const targetId = (req.params.id ?? '').trim();
+  if (!UUID_REGEX.test(targetId)) {
+    return {
+      status: 400,
+      headers: securityHeaders,
+      body: { code: 'INVALID_USER_ID', message: 'El identificador debe ser un UUID válido.' },
+    };
+  }
+
+  // 3. Autorización (mitigación IDOR)
+  const canRead = req.auth.userId === targetId || req.auth.role === 'admin';
+  if (!canRead) {
+    return {
+      status: 403,
+      headers: securityHeaders,
+      body: { code: 'FORBIDDEN', message: 'No tienes permiso para consultar este perfil.' },
+    };
+  }
+
+  try {
+    // 4. Prepared statement + columnas mínimas (cero SELECT *)
+    const result = await db.query(
+      \`SELECT id, full_name, email, role, created_at
+       FROM users
+       WHERE id = ? AND deleted_at IS NULL
+       LIMIT 1\`,
+      [targetId]
+    );
+
+    const rawRow = result.rows[0];
+    if (rawRow === undefined) {
+      return {
+        status: 404,
+        headers: securityHeaders,
+        body: { code: 'USER_NOT_FOUND', message: 'Perfil no encontrado.' },
+      };
+    }
+
+    const dto = toPublicUserDto(rawRow);
+    if (!dto) {
+      logger.error('user_profile_schema_mismatch', {
+        requestId: req.requestId,
+        targetId,
+      });
+      return {
+        status: 500,
+        headers: securityHeaders,
+        body: { code: 'INTERNAL_ERROR', requestId: req.requestId },
+      };
+    }
+
+    return {
+      status: 200,
+      headers: securityHeaders,
+      body: { data: dto },
+    };
+  } catch (err) {
+    // 5. Log interno detallado, respuesta opaca hacia el cliente
+    logger.error('user_profile_query_failed', {
+      requestId: req.requestId,
+      errorName: err instanceof Error ? err.name : 'UnknownError',
+    });
+
+    return {
+      status: 500,
+      headers: securityHeaders,
+      body: {
+        code: 'INTERNAL_ERROR',
+        message: 'Error interno al procesar la solicitud.',
+        requestId: req.requestId,
+      },
+    };
+  }
+}`,
+    edgeCases: [
+      'Un atacante envía `id=1\' OR \'1\'=\'1` o `%27--`: es rechazado de inmediato con `400` en la validación de UUID y, incluso sin regex, el parámetro `?` lo neutraliza como literal.',
+      'Un estudiante autenticado intenta consultar el UUID de otro estudiante (ataque IDOR): sin comprobar `req.auth.userId === targetId || req.auth.role === \'admin\'`, la API filtraría correos y perfiles ajenos.',
+      'La respuesta contiene datos personales (PII) sin `Cache-Control: no-store`: proxies compartidos o navegadores de cibercafés podrían cachear el perfil y mostrarlo al siguiente usuario.',
+    ],
+    checklist: [
+      {
+        id: 'ch-be-rest-security-c1',
+        label: 'Sustituí la concatenación SQL por prepared statement y columnas explícitas',
+      },
+      {
+        id: 'ch-be-rest-security-c2',
+        label: 'Validé formato de entrada, sesión (401) y autorización anti-IDOR (403)',
+      },
+      {
+        id: 'ch-be-rest-security-c3',
+        label: 'Mapeé a DTO público sin secretos ni exposición de stack traces',
+      },
+    ],
+  },
+
+  // =========================================================================
+  // MOBILE + IOT + CLOUD / BIG DATA (3)
+  // =========================================================================
+  {
+    id: 'ch-iot-mqtt-reconnect',
+    title: 'Cliente IoT resiliente con backoff exponencial, jitter y validación',
+    category: 'mobile-iot-cloud',
+    difficulty: 'Avanzado',
+    estimatedMinutes: 40,
+    objective:
+      'Implementar un cliente de telemetría (MQTT sobre WebSocket) que se reconecte sin provocar "thundering herd" y valide cada payload JSON de sensores antes de emitirlo.',
+    prompt:
+      'En una red de 1,500 sensores de temperatura y humedad, cuando el broker MQTT/WebSocket se reinicia, todos los clientes actuales se reconectan exactamente cada 1,000 ms (saturando el servidor al instante) y además cualquier mensaje corrupto (`NaN`, temperatura de `999°C` o JSON truncado) rompe la gráfica en tiempo real. Implementa `createTelemetryClient` con: (1) backoff exponencial acotado (`baseDelayMs * 2^attempt` con tope `maxDelayMs`) más *full jitter* aleatorio; (2) validación estricta en runtime del payload `SensorReading`; (3) reset del contador de reintentos al reconectar con éxito; y (4) método `disconnect()` que cancele timers pendientes y evite reconectar tras cierre voluntario.',
+    starterCode: `export interface SensorReading {
+  deviceId: string;
+  temperatureC: number;
+  humidityPct: number;
+  timestamp: number;
+}
+
+export interface TelemetrySocket {
+  onmessage: ((data: string) => void) | null;
+  onopen: (() => void) | null;
+  onclose: (() => void) | null;
+  close: () => void;
+}
+
+export interface TelemetryClientOptions {
+  createSocket: () => TelemetrySocket;
+  onReading: (reading: SensorReading) => void;
+  onInvalidPayload: (raw: string) => void;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+}
+
+// Implementación frágil: reconecta fijo cada 1s y hace JSON.parse sin validar
+export function createTelemetryClient(options: TelemetryClientOptions) {
+  let socket = options.createSocket();
+
+  socket.onmessage = (raw) => {
+    const parsed = JSON.parse(raw) as SensorReading;
+    options.onReading(parsed);
+  };
+
+  socket.onclose = () => {
+    setTimeout(() => {
+      socket = options.createSocket();
+    }, 1000);
+  };
+
+  return {
+    disconnect() {
+      socket.close();
+    },
+  };
+}`,
+    language: 'typescript',
+    hints: [
+      'Con *Full Jitter*, el retraso de reconexión se calcula como `Math.floor(random() * Math.min(maxDelayMs, baseDelayMs * 2 ** attempt))`. Inyectar `random` opcional hace que el algoritmo sea 100% testeable.',
+      'Mantén una bandera `manualClose` para distinguir un `disconnect()` intencional de una caída de red, guarda `reconnectTimerId` para limpiarlo al cerrar, y valida rangos físicos realistas (`temperatureC` en `[-40, 85]`, `humidityPct` en `[0, 100]`, `Number.isFinite`).',
+    ],
+    solutionExplanation:
+      'Cuando un broker IoT cae durante 10 segundos y vuelve en línea, un reintento fijo (`setTimeout(..., 1000)`) sincroniza a miles de dispositivos en el mismo instante (*thundering herd*), tumbando el broker de nuevo. El backoff exponencial con *full jitter* dispersa las reconexiones uniformemente dentro de una ventana creciente hasta `maxDelayMs`. En paralelo, los dispositivos embebidos en campo suelen enviar tramas truncadas o lecturas anómalas por ruido eléctrico; parsear dentro de `try/catch` y validar con un type guard de rangos físicos evita que `NaN` o propiedades faltantes contaminen las alertas o las series temporales.',
+    solutionCode: `export interface SensorReading {
+  deviceId: string;
+  temperatureC: number;
+  humidityPct: number;
+  timestamp: number;
+}
+
+export interface TelemetrySocket {
+  onmessage: ((data: string) => void) | null;
+  onopen: (() => void) | null;
+  onclose: (() => void) | null;
+  close: () => void;
+}
+
+export interface TelemetryClientOptions {
+  createSocket: () => TelemetrySocket;
+  onReading: (reading: SensorReading) => void;
+  onInvalidPayload: (raw: string) => void;
+  onStateChange?: (state: 'connecting' | 'connected' | 'reconnecting' | 'closed', attempt: number) => void;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  maxAttempts?: number;
+  random?: () => number;
+}
+
+export function computeBackoffWithJitter(
+  attempt: number,
+  baseDelayMs: number,
+  maxDelayMs: number,
+  random: () => number = Math.random
+): number {
+  const safeAttempt = Math.max(0, Math.min(attempt, 30));
+  const ceiling = Math.min(maxDelayMs, baseDelayMs * 2 ** safeAttempt);
+  return Math.floor(random() * ceiling);
+}
+
+function isValidSensorReading(value: unknown): value is SensorReading {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const candidate = value as Record<string, unknown>;
+  const { deviceId, temperatureC, humidityPct, timestamp } = candidate;
+
+  return (
+    typeof deviceId === 'string' &&
+    deviceId.trim().length > 0 &&
+    typeof temperatureC === 'number' &&
+    Number.isFinite(temperatureC) &&
+    temperatureC >= -40 &&
+    temperatureC <= 85 &&
+    typeof humidityPct === 'number' &&
+    Number.isFinite(humidityPct) &&
+    humidityPct >= 0 &&
+    humidityPct <= 100 &&
+    typeof timestamp === 'number' &&
+    Number.isFinite(timestamp) &&
+    timestamp > 0
+  );
+}
+
+export function createTelemetryClient(options: TelemetryClientOptions) {
+  const {
+    createSocket,
+    onReading,
+    onInvalidPayload,
+    onStateChange,
+    baseDelayMs = 500,
+    maxDelayMs = 30_000,
+    maxAttempts = 12,
+    random = Math.random,
+  } = options;
+
+  let socket: TelemetrySocket | null = null;
+  let timerId: ReturnType<typeof setTimeout> | null = null;
+  let attempt = 0;
+  let manualClose = false;
+
+  const clearReconnectTimer = () => {
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = null;
+    }
+  };
+
+  const scheduleReconnect = () => {
+    if (manualClose || timerId !== null) return;
+    if (attempt >= maxAttempts) {
+      onStateChange?.('closed', attempt);
+      return;
+    }
+
+    const delay = computeBackoffWithJitter(attempt, baseDelayMs, maxDelayMs, random);
+    attempt += 1;
+    onStateChange?.('reconnecting', attempt);
+
+    timerId = setTimeout(() => {
+      timerId = null;
+      connect();
+    }, delay);
+  };
+
+  const connect = () => {
+    if (manualClose) return;
+    onStateChange?.('connecting', attempt);
+
+    const activeSocket = createSocket();
+    socket = activeSocket;
+
+    activeSocket.onopen = () => {
+      if (socket !== activeSocket || manualClose) return;
+      attempt = 0;
+      onStateChange?.('connected', 0);
+    };
+
+    activeSocket.onmessage = (raw) => {
+      if (socket !== activeSocket || manualClose) return;
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!isValidSensorReading(parsed)) {
+          onInvalidPayload(raw);
+          return;
+        }
+        onReading(parsed);
+      } catch {
+        onInvalidPayload(raw);
+      }
+    };
+
+    activeSocket.onclose = () => {
+      if (socket !== activeSocket) return;
+      socket = null;
+      if (manualClose) {
+        onStateChange?.('closed', attempt);
+        return;
+      }
+      scheduleReconnect();
+    };
+  };
+
+  connect();
+
+  return {
+    disconnect() {
+      manualClose = true;
+      clearReconnectTimer();
+      const current = socket;
+      socket = null;
+      current?.close();
+      onStateChange?.('closed', attempt);
+    },
+    getAttempt() {
+      return attempt;
+    },
+  };
+}`,
+    edgeCases: [
+      'Llamar a `disconnect()` mientras hay un `setTimeout` de reconexión programado: sin `clearReconnectTimer()` y la bandera `manualClose`, el cliente vuelve a abrir el socket segundos después de cerrar la vista.',
+      'El broker envía JSON válido sintácticamente pero con `temperatureC: null` o `humidityPct: 145`: sin validación de tipo y rango físico, el error pasa silencioso a los cálculos del dashboard.',
+      'Un socket anterior dispara `onclose` tardío después de que ya se abrió un nuevo socket: verificar `if (socket !== activeSocket) return` evita duplicar ciclos de reconexión.',
+    ],
+    checklist: [
+      {
+        id: 'ch-iot-mqtt-reconnect-c1',
+        label: 'Implementé backoff exponencial acotado con full jitter',
+      },
+      {
+        id: 'ch-iot-mqtt-reconnect-c2',
+        label: 'Validé JSON y rangos físicos de SensorReading sin usar any',
+      },
+      {
+        id: 'ch-iot-mqtt-reconnect-c3',
+        label: 'Evité reconexiones fantasma tras disconnect() o sockets obsoletos',
+      },
+    ],
+  },
+
+  {
+    id: 'ch-mob-offline-queue',
+    title: 'Cola de sincronización offline-first idempotente para PWA/Móvil',
+    category: 'mobile-iot-cloud',
+    difficulty: 'Intermedio',
+    estimatedMinutes: 40,
+    objective:
+      'Garantizar que las acciones capturadas sin conexión en una app móvil/PWA se sincronicen en orden cuando vuelve la red, sin duplicar registros en el servidor.',
+    prompt:
+      'En una aplicación móvil de inspección de campo (PWA), los usuarios registran formularios dentro de zonas sin señal. La versión actual descarta las peticiones cuando `navigator.onLine` es `false` y, cuando se dispara dos veces seguidas el evento `online`, envía el mismo formulario duplicado creando registros repetidos en el servidor. Implementa `createOfflineSyncQueue<TPayload>` con: (1) clave de idempotencia única (`idempotencyKey`) generada por mutación; (2) persistencia en un adaptador `StorageAdapter` (compatible con `localStorage` o IndexedDB en wrapper); (3) exclusión mutua (`isFlushing`) para evitar dos flushes paralelos; (4) respeto del orden FIFO; y (5) distinción entre errores permanentes `4xx` (marcar como `failed` sin reintento infinito) y errores transitorios de red/`5xx` (conservar en cola para reintentar).',
+    starterCode: `export interface QueuedAction<TPayload> {
+  id: string;
+  idempotencyKey: string;
+  payload: TPayload;
+  createdAt: number;
+  attempts: number;
+}
+
+export interface OfflineQueueOptions<TPayload> {
+  send: (action: QueuedAction<TPayload>) => Promise<{ ok: boolean; status: number }>;
+  isOnline: () => boolean;
+}
+
+// Implementación incompleta: pierde acciones offline y duplica al hacer flush paralelo
+export function createOfflineSyncQueue<TPayload>(
+  options: OfflineQueueOptions<TPayload>
+) {
+  const pending: QueuedAction<TPayload>[] = [];
+
+  async function enqueue(payload: TPayload) {
+    if (!options.isOnline()) {
+      console.warn('Sin conexión: acción descartada');
+      return;
+    }
+
+    const action: QueuedAction<TPayload> = {
+      id: String(Date.now()),
+      idempotencyKey: String(Date.now()),
+      payload,
+      createdAt: Date.now(),
+      attempts: 0,
+    };
+
+    pending.push(action);
+    await options.send(action);
+  }
+
+  return { enqueue, flush: async () => {}, getPendingCount: () => pending.length };
+}`,
+    language: 'typescript',
+    hints: [
+      'Genera `idempotencyKey` con `crypto.randomUUID()` (o un fallback seguro), nunca con `Date.now()`, para evitar colisiones si dos acciones se encolan en el mismo milisegundo.',
+      'Mantén un booleano `flushing` para impedir ejecuciones concurrentes de `flush()`. Si una acción falla con error de red o `status >= 500 || status === 429`, detén el ciclo FIFO (o consérvala al frente) para mantener el orden; si falla con `4xx` no recuperable, sepárala en `deadLetter` para no bloquear toda la cola.',
+    ],
+    solutionExplanation:
+      'En aplicaciones móviles reales, `navigator.onLine === true` solo garantiza conexión a un router local, no acceso real a Internet (por ejemplo, Wi-Fi de aeropuerto o sótano). Por eso una cola *offline-first* siempre persiste primero la intención con su `idempotencyKey` única y luego intenta vaciarla (`flush`). Si el servidor recibe la solicitud pero la respuesta se pierde en el túnel, el reintento enviará la misma `idempotencyKey` para que el backend reconozca y dedupliche la operación. El bloqueo `flushing` elimina la duplicación por eventos `online` repetidos, y separar errores permanentes (`4xx` de validación) en `failed` evita que una sola acción malformada congele para siempre la sincronización del resto de la jornada.',
+    solutionCode: `export interface QueuedAction<TPayload> {
+  id: string;
+  idempotencyKey: string;
+  payload: TPayload;
+  createdAt: number;
+  attempts: number;
+  lastError?: string;
+}
+
+export interface StorageAdapter<TPayload> {
+  load: () => QueuedAction<TPayload>[];
+  save: (items: readonly QueuedAction<TPayload>[]) => void;
+}
+
+export interface SendResult {
+  ok: boolean;
+  status: number;
+  error?: string;
+}
+
+export interface FlushReport<TPayload> {
+  synced: number;
+  remaining: number;
+  failedPermanent: QueuedAction<TPayload>[];
+}
+
+export interface OfflineQueueOptions<TPayload> {
+  send: (action: QueuedAction<TPayload>) => Promise<SendResult>;
+  storage: StorageAdapter<TPayload>;
+  isOnline?: () => boolean;
+  maxAttempts?: number;
+  createId?: () => string;
+  now?: () => number;
+}
+
+function defaultCreateId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return \`\${Date.now()}-\${Math.random().toString(16).slice(2, 10)}\`;
+}
+
+function isRetryableStatus(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
+export function createOfflineSyncQueue<TPayload>(
+  options: OfflineQueueOptions<TPayload>
+) {
+  const {
+    send,
+    storage,
+    isOnline = () => (typeof navigator !== 'undefined' ? navigator.onLine : true),
+    maxAttempts = 5,
+    createId = defaultCreateId,
+    now = () => Date.now(),
+  } = options;
+
+  let queue: QueuedAction<TPayload>[] = [...storage.load()];
+  const failedPermanent: QueuedAction<TPayload>[] = [];
+  let flushing = false;
+  let flushRequestedWhileBusy = false;
+
+  const persist = () => {
+    storage.save(queue);
+  };
+
+  async function flush(): Promise<FlushReport<TPayload>> {
+    if (flushing) {
+      flushRequestedWhileBusy = true;
+      return { synced: 0, remaining: queue.length, failedPermanent: [...failedPermanent] };
+    }
+
+    if (!isOnline() || queue.length === 0) {
+      return { synced: 0, remaining: queue.length, failedPermanent: [...failedPermanent] };
+    }
+
+    flushing = true;
+    let synced = 0;
+
+    try {
+      while (queue.length > 0 && isOnline()) {
+        const current = queue[0];
+        if (!current) break;
+
+        let result: SendResult;
+        try {
+          result = await send(current);
+        } catch (err) {
+          result = {
+            ok: false,
+            status: 0,
+            error: err instanceof Error ? err.message : 'Fallo de red',
+          };
+        }
+
+        if (result.ok) {
+          queue.shift();
+          synced += 1;
+          persist();
+          continue;
+        }
+
+        const updated: QueuedAction<TPayload> = {
+          ...current,
+          attempts: current.attempts + 1,
+          lastError: result.error ?? \`HTTP \${result.status}\`,
+        };
+
+        // Error permanente (4xx de negocio) o demasiados reintentos: mover a dead-letter
+        if (!isRetryableStatus(result.status) || updated.attempts >= maxAttempts) {
+          queue.shift();
+          failedPermanent.push(updated);
+          persist();
+          continue;
+        }
+
+        // Error transitorio: conservar al frente para respetar FIFO y reintentar después
+        queue = [updated, ...queue.slice(1)];
+        persist();
+        break;
+      }
+    } finally {
+      flushing = false;
+      if (flushRequestedWhileBusy && isOnline() && queue.length > 0) {
+        flushRequestedWhileBusy = false;
+        void flush();
+      } else {
+        flushRequestedWhileBusy = false;
+      }
+    }
+
+    return {
+      synced,
+      remaining: queue.length,
+      failedPermanent: [...failedPermanent],
+    };
+  }
+
+  function enqueue(payload: TPayload): QueuedAction<TPayload> {
+    const id = createId();
+    const action: QueuedAction<TPayload> = {
+      id,
+      idempotencyKey: id,
+      payload,
+      createdAt: now(),
+      attempts: 0,
+    };
+
+    queue.push(action);
+    persist();
+
+    if (isOnline()) {
+      void flush();
+    }
+
+    return action;
+  }
+
+  return {
+    enqueue,
+    flush,
+    getPending: (): readonly QueuedAction<TPayload>[] => [...queue],
+    getFailedPermanent: (): readonly QueuedAction<TPayload>[] => [...failedPermanent],
+  };
+}`,
+    edgeCases: [
+      'El usuario captura dos registros seguidos sin red en el mismo milisegundo: usar `Date.now()` colisiona la `idempotencyKey`; `crypto.randomUUID()` garantiza unicidad.',
+      'El navegador dispara el evento `online` mientras un `flush()` sigue ejecutándose: sin el lock `flushing`, ambas ejecuciones envían `queue[0]` simultáneamente.',
+      'Una acción vieja falla con HTTP `422 Unprocessable Entity` por datos inválidos: si se reintenta infinitamente al frente de la cola FIFO, bloquea para siempre todas las sincronizaciones posteriores.',
+    ],
+    checklist: [
+      {
+        id: 'ch-mob-offline-queue-c1',
+        label: 'Asigno idempotencyKey única y persisto la cola antes de enviar',
+      },
+      {
+        id: 'ch-mob-offline-queue-c2',
+        label: 'Evité flushes paralelos con mutex y respeté orden FIFO',
+      },
+      {
+        id: 'ch-mob-offline-queue-c3',
+        label: 'Separé errores transitorios (5xx/red) de permanentes (4xx)',
+      },
+    ],
+  },
+
+  {
+    id: 'ch-bigdata-stream-agg',
+    title: 'Agregación por ventanas de tiempo y anomalías en lotes Big Data',
+    category: 'mobile-iot-cloud',
+    difficulty: 'Avanzado',
+    estimatedMinutes: 45,
+    objective:
+      'Procesar flujos de eventos en ventanas tumbling (fijas), deduplicar por ID y detectar anomalías estadísticas (z-score) en un solo paso O(n).',
+    prompt:
+      'Tu pipeline de observabilidad recibe lotes desordenados de eventos de latencia (`ApiEvent`) con posibles duplicados por reintentos de red (entrega *at-least-once*). Implementa `aggregateEventWindows(events, options)` que: (1) descarte eventos con `eventId` duplicado o `latencyMs` inválido; (2) agrupe eventos por `(service, windowStart)` usando ventanas *tumbling* de tamaño `windowSizeMs` (ej. 60,000 ms); (3) calcule por ventana `count`, `errorCount`, `errorRate`, `avgLatencyMs` y `p95LatencyMs`; y (4) marque `isAnomaly: true` cuando el promedio supere `baselineAvg + zThreshold * baselineStdDev` o cuando `errorRate >= maxErrorRate`.',
+    starterCode: `export interface ApiEvent {
+  eventId: string;
+  service: string;
+  timestampMs: number;
+  latencyMs: number;
+  statusCode: number;
+}
+
+export interface WindowOptions {
+  windowSizeMs: number;
+  baselineAvgMs: number;
+  baselineStdDevMs: number;
+  zThreshold?: number;
+  maxErrorRate?: number;
+}
+
+export interface WindowMetric {
+  service: string;
+  windowStartMs: number;
+  windowEndMs: number;
+  count: number;
+  errorCount: number;
+  errorRate: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  zScore: number;
+  isAnomaly: boolean;
+}
+
+export function aggregateEventWindows(
+  events: readonly ApiEvent[],
+  options: WindowOptions
+): WindowMetric[] {
+  // Falta: deduplicación por eventId, bucketing por ventana fija,
+  // cálculo de percentil P95 y detección de anomalías por z-score / tasa de error.
+  void events;
+  void options;
+  return [];
+}`,
+    language: 'typescript',
+    hints: [
+      'Para calcular el inicio de una ventana fija (*tumbling window*), usa `Math.floor(event.timestampMs / windowSizeMs) * windowSizeMs`. Usa una clave compuesta `service::windowStartMs` en un `Map` y un `Set<string>` para deduplicar `eventId`.',
+      'Protege el cálculo de `zScore` cuando `baselineStdDevMs <= 0` (retorna `0` para evitar `Infinity`/`NaN`), ordena una copia de las latencias de cada ventana para calcular P95 (`Math.ceil(0.95 * n) - 1`), y considera error HTTP todo `statusCode >= 500`.',
+    ],
+    solutionExplanation:
+      'En sistemas Big Data y telemetría distribuida (Kafka, Kinesis, Pub/Sub), la entrega suele ser *at-least-once*, lo que introduce duplicados y eventos fuera de orden cronológico. Asignar cada evento a su bucket determinista con `Math.floor(timestampMs / windowSizeMs) * windowSizeMs` permite agregar eventos desordenados en tiempo O(n) sin ordenar todo el lote global. El *z-score* detecta desviaciones estadísticas respecto a la línea base histórica, mientras que `errorRate >= maxErrorRate` cubre caídas donde el servicio responde rápido con HTTP 500 (lo cual engaña a métricas basadas únicamente en latencia). Exponer además `p95LatencyMs` evita el sesgo de promedios simples cuando existen picos de cola larga (*tail latency*).',
+    solutionCode: `export interface ApiEvent {
+  eventId: string;
+  service: string;
+  timestampMs: number;
+  latencyMs: number;
+  statusCode: number;
+}
+
+export interface WindowOptions {
+  windowSizeMs: number;
+  baselineAvgMs: number;
+  baselineStdDevMs: number;
+  zThreshold?: number;
+  maxErrorRate?: number;
+}
+
+export interface WindowMetric {
+  service: string;
+  windowStartMs: number;
+  windowEndMs: number;
+  count: number;
+  errorCount: number;
+  errorRate: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  zScore: number;
+  isAnomaly: boolean;
+}
+
+interface BucketAccumulator {
+  service: string;
+  windowStartMs: number;
+  latencies: number[];
+  sumLatency: number;
+  errorCount: number;
+}
+
+function round(value: number, decimals: number): number {
+  const factor = 10 ** decimals;
+  return Math.round(value * factor) / factor;
+}
+
+function computePercentile(sortedValues: readonly number[], percentile: number): number {
+  if (sortedValues.length === 0) return 0;
+  const index = Math.min(
+    sortedValues.length - 1,
+    Math.max(0, Math.ceil((percentile / 100) * sortedValues.length) - 1)
+  );
+  return sortedValues[index] ?? 0;
+}
+
+export function aggregateEventWindows(
+  events: readonly ApiEvent[],
+  options: WindowOptions
+): WindowMetric[] {
+  const {
+    windowSizeMs,
+    baselineAvgMs,
+    baselineStdDevMs,
+    zThreshold = 3,
+    maxErrorRate = 0.05,
+  } = options;
+
+  if (windowSizeMs <= 0) {
+    throw new RangeError('windowSizeMs debe ser mayor que 0');
+  }
+
+  const seenEventIds = new Set<string>();
+  const buckets = new Map<string, BucketAccumulator>();
+
+  for (const event of events) {
+    if (
+      !event.eventId ||
+      !event.service ||
+      !Number.isFinite(event.timestampMs) ||
+      !Number.isFinite(event.latencyMs) ||
+      event.latencyMs < 0
+    ) {
+      continue;
+    }
+
+    // Deduplicación at-least-once
+    if (seenEventIds.has(event.eventId)) {
+      continue;
+    }
+    seenEventIds.add(event.eventId);
+
+    const windowStartMs = Math.floor(event.timestampMs / windowSizeMs) * windowSizeMs;
+    const key = \`\${event.service}::\${windowStartMs}\`;
+
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      bucket = {
+        service: event.service,
+        windowStartMs,
+        latencies: [],
+        sumLatency: 0,
+        errorCount: 0,
+      };
+      buckets.set(key, bucket);
+    }
+
+    bucket.latencies.push(event.latencyMs);
+    bucket.sumLatency += event.latencyMs;
+    if (event.statusCode >= 500) {
+      bucket.errorCount += 1;
+    }
+  }
+
+  const results: WindowMetric[] = [];
+
+  for (const bucket of buckets.values()) {
+    const count = bucket.latencies.length;
+    const avgLatencyMs = bucket.sumLatency / count;
+    const sorted = [...bucket.latencies].sort((a, b) => a - b);
+    const p95LatencyMs = computePercentile(sorted, 95);
+    const errorRate = bucket.errorCount / count;
+
+    const zScore =
+      baselineStdDevMs > 0
+        ? (avgLatencyMs - baselineAvgMs) / baselineStdDevMs
+        : 0;
+
+    const isAnomaly = zScore > zThreshold || errorRate >= maxErrorRate;
+
+    results.push({
+      service: bucket.service,
+      windowStartMs: bucket.windowStartMs,
+      windowEndMs: bucket.windowStartMs + windowSizeMs,
+      count,
+      errorCount: bucket.errorCount,
+      errorRate: round(errorRate, 4),
+      avgLatencyMs: round(avgLatencyMs, 2),
+      p95LatencyMs: round(p95LatencyMs, 2),
+      zScore: round(zScore, 2),
+      isAnomaly,
+    });
+  }
+
+  return results.sort((a, b) =>
+    a.windowStartMs !== b.windowStartMs
+      ? a.windowStartMs - b.windowStartMs
+      : a.service.localeCompare(b.service)
+  );
+}`,
+    edgeCases: [
+      'Un lote contiene `baselineStdDevMs === 0`: dividir por cero produce `Infinity` o `NaN`, disparando falsas alertas en todas las ventanas.',
+      'Reintentos de red entregan el mismo `eventId` dos veces en el lote: sin el `Set<string>`, tanto `count` como `errorRate` se duplican artificialmente.',
+      'Un microservicio empieza a fallar rápido con errores HTTP 500 en 5 ms: el `zScore` de latencia luce excelente, pero la regla `errorRate >= maxErrorRate` sí detecta la anomalía.',
+    ],
+    checklist: [
+      {
+        id: 'ch-bigdata-stream-agg-c1',
+        label: 'Dedupliqué eventos por eventId y filtré valores no finitos',
+      },
+      {
+        id: 'ch-bigdata-stream-agg-c2',
+        label: 'Agrupé en ventanas tumbling O(n) con avg, P95 y errorRate',
+      },
+      {
+        id: 'ch-bigdata-stream-agg-c3',
+        label: 'Detecté anomalías con z-score seguro y umbral de error 5xx',
+      },
+    ],
   },
 ];

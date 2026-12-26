@@ -28,6 +28,9 @@ export interface Topic {
   subSkills: SubSkill[];
   miniChallenge: TopicMiniChallenge;
   tags: string[];
+  semester?: number;
+  officialCourse?: string;
+  formationArea?: string;
 }
 
 export interface Phase {
@@ -40,5 +43,6 @@ export interface Phase {
   radarAxis: string;
   accent: PhaseAccent;
   description: string;
+  semestersRange?: string;
   topics: Topic[];
 }

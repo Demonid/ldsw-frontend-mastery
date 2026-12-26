@@ -20,6 +20,7 @@ export interface RoadmapViewProps {
 
 const DEFAULT_FILTERS: RoadmapFiltersState = {
   phaseId: 'all',
+  semester: 'all',
   status: 'all',
   difficulty: 'all',
   query: '',
@@ -73,6 +74,7 @@ export function RoadmapView({
   const normalizedQuery = filters.query.trim().toLowerCase();
   const hasActiveFilters =
     filters.phaseId !== 'all' ||
+    filters.semester !== 'all' ||
     filters.status !== 'all' ||
     filters.difficulty !== 'all' ||
     normalizedQuery.length > 0;
@@ -83,6 +85,12 @@ export function RoadmapView({
       .map((phase) => {
         const visibleTopics = phase.topics.filter((topic) => {
           const topicProgress = progress.getTopicProgress(topic.id);
+          if (
+            filters.semester !== 'all' &&
+            topic.semester !== filters.semester
+          ) {
+            return false;
+          }
           if (
             filters.status !== 'all' &&
             topicProgress.status !== filters.status
@@ -98,6 +106,7 @@ export function RoadmapView({
           if (normalizedQuery.length > 0) {
             const haystack = [
               topic.title,
+              topic.officialCourse ?? '',
               topic.summary,
               ...topic.tags,
             ]
@@ -116,6 +125,7 @@ export function RoadmapView({
   }, [
     sortedPhases,
     filters.phaseId,
+    filters.semester,
     filters.status,
     filters.difficulty,
     normalizedQuery,
@@ -165,10 +175,11 @@ export function RoadmapView({
             </span>
           </div>
           <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-white sm:text-3xl">
-            Mapa de Ruta Frontend
+            Mapa de Ruta LDSW
           </h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-            Recorre las cinco fases progresivas de la especialidad LDSW, marca
+            Recorre las {sortedPhases.length} fases del plan integral de la
+            carrera LDSW UDGVirtual (8 semestres · 336 créditos), marca
             sub-habilidades verificables y registra notas técnicas por cada tema.
           </p>
         </div>

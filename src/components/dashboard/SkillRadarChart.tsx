@@ -59,7 +59,7 @@ export function SkillRadarChart({ data }: SkillRadarChartProps) {
             Radar de Competencias
           </h2>
           <p className="mt-0.5 text-xs text-zinc-400">
-            Balance técnico en los 5 ejes de la trayectoria LDSW
+            Balance técnico en los {data.length} {data.length === 1 ? 'eje' : 'ejes'} de la carrera LDSW (UDGVirtual)
           </p>
         </div>
         {allZero ? (
@@ -68,7 +68,7 @@ export function SkillRadarChart({ data }: SkillRadarChartProps) {
           </Badge>
         ) : (
           <Badge variant="cyan" size="sm">
-            Activo · 5 ejes
+            Activo · {data.length} {data.length === 1 ? 'eje' : 'ejes'}
           </Badge>
         )}
       </div>

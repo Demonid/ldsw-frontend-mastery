@@ -179,19 +179,19 @@ export function ProjectsView({
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="emerald" size="sm">
                 <FolderKanban className="mr-1 h-3 w-3" aria-hidden="true" />
-                Proyecto I–VII
+                Proyecto I – VIII
               </Badge>
               <Badge variant="neutral" size="sm">
-                {sortedProjects.length} entregables integradores
+                {sortedProjects.length} entregables integradores · {sortedProjects.length} semestres
               </Badge>
             </div>
             <h1 className="text-2xl font-bold tracking-tight text-zinc-50 sm:text-3xl">
               Proyectos Integradores
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Cada proyecto consolida una etapa de la LDSW en un producto real publicable.
-              Cumple cada criterio de la rúbrica sin atajos prohibidos y registra tu repositorio y
-              demo en vivo.
+              Proyecto I – VIII alineados a los 8 semestres de la LDSW UDGVirtual. Cada entrega
+              integra una etapa real (web semántica, UX, backend MySQL, frontend, cloud/CMS, móvil
+              NoSQL, IoT/Big Data y titulación) con rúbrica verificable y enlaces de despliegue.
             </p>
           </div>
 

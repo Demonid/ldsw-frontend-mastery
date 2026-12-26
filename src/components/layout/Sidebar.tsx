@@ -79,10 +79,10 @@ export function Sidebar({
         </div>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold tracking-tight text-zinc-100">
-            LDSW Frontend
+            LDSW Mastery
           </p>
-          <p className="truncate font-mono text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-            Mastery OS
+          <p className="truncate font-mono text-[9.5px] tracking-tight text-zinc-500">
+            UDGVirtual · 8 Semestres · 336 cr.
           </p>
         </div>
       </div>

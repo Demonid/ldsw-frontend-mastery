@@ -48,9 +48,10 @@ export function NextStepCard({
               ¡Felicidades, dominaste todos los temas!
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-zinc-400">
-              Has marcado como dominado el currículo completo de LDSW Frontend
-              Mastery. Puedes repasar cualquier tema en el mapa de ruta o
-              profundizar en retos y proyectos integradores.
+              Has marcado como dominado el currículo completo de la Carrera
+              Completa LDSW (UDGVirtual · 8 Semestres · 336 créditos). Puedes
+              repasar cualquier tema en el mapa de ruta o profundizar en retos y
+              proyectos integradores.
             </p>
           </div>
         </div>

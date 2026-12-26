@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bug,
   Check,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Code2,
+  Cpu,
+  Database,
+  Layers,
+  LayoutGrid,
   NotebookPen,
   Save,
   Target,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { CHALLENGE_CATEGORY_META } from '../../data';
 import type { Challenge, ChallengeCategory, ChallengeProgress, Difficulty } from '../../types';
 import { Badge, CodeBlock, SpotlightCard } from '../ui';
@@ -34,6 +41,8 @@ const CATEGORY_BADGE: Record<ChallengeCategory, 'cyan' | 'indigo' | 'amber' | 'e
   'css-layout': 'indigo',
   debugging: 'amber',
   'react-ts': 'emerald',
+  'backend-db': 'indigo',
+  'mobile-iot-cloud': 'cyan',
 };
 
 const CATEGORY_ACCENT: Record<ChallengeCategory, 'cyan' | 'emerald' | 'indigo'> = {
@@ -41,6 +50,17 @@ const CATEGORY_ACCENT: Record<ChallengeCategory, 'cyan' | 'emerald' | 'indigo'> 
   'css-layout': 'indigo',
   debugging: 'cyan',
   'react-ts': 'emerald',
+  'backend-db': 'indigo',
+  'mobile-iot-cloud': 'emerald',
+};
+
+const CATEGORY_ICON: Record<ChallengeCategory, LucideIcon> = {
+  'vanilla-js': Code2,
+  'css-layout': LayoutGrid,
+  debugging: Bug,
+  'react-ts': Layers,
+  'backend-db': Database,
+  'mobile-iot-cloud': Cpu,
 };
 
 export function ChallengeWorkspace({
@@ -52,6 +72,7 @@ export function ChallengeWorkspace({
   onToggleSolved,
 }: ChallengeWorkspaceProps) {
   const categoryMeta = CHALLENGE_CATEGORY_META[challenge.category];
+  const CategoryIcon = CATEGORY_ICON[challenge.category];
   const [draftNotes, setDraftNotes] = useState(progress.notes);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const saveTimerRef = useRef<number | null>(null);
@@ -130,6 +151,7 @@ export function ChallengeWorkspace({
           <div className="min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={CATEGORY_BADGE[challenge.category]} size="sm">
+                <CategoryIcon className="mr-1 h-3 w-3" aria-hidden="true" />
                 {categoryMeta.label}
               </Badge>
               <Badge variant={DIFFICULTY_BADGE[challenge.difficulty]} size="sm">

@@ -184,6 +184,11 @@ export function TopicDrawer({
                     <Badge variant={phase.accent} size="sm">
                       Fase {phase.number} · {phase.shortTitle}
                     </Badge>
+                    {topic.semester !== undefined && (
+                      <Badge variant="indigo" size="sm">
+                        Semestre {topic.semester}
+                      </Badge>
+                    )}
                     <span className="font-mono text-[11px] text-zinc-400">
                       Tema {String(topic.order).padStart(2, '0')}
                     </span>
@@ -292,11 +297,44 @@ export function TopicDrawer({
                 {/* Conexión LDSW + Contexto Industria */}
                 <div className="grid grid-cols-1 gap-3">
                   <section className="rounded-xl border border-cyan-500/20 bg-cyan-500/[0.04] p-4">
-                    <div className="flex items-center gap-2 text-xs font-medium text-cyan-300">
-                      <GraduationCap className="h-4 w-4" />
-                      Conexión con LDSW UDG
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs font-medium text-cyan-300">
+                        <GraduationCap className="h-4 w-4" />
+                        Conexión con LDSW UDG
+                      </div>
+                      {topic.semester !== undefined && (
+                        <Badge variant="cyan" size="sm">
+                          Semestre {topic.semester}
+                        </Badge>
+                      )}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-zinc-300 sm:text-[13px]">
+
+                    {(topic.officialCourse || topic.formationArea) && (
+                      <div className="mt-2.5 flex flex-col gap-1 rounded-lg border border-cyan-500/15 bg-black/25 px-3 py-2 text-[11px]">
+                        {topic.officialCourse && (
+                          <div>
+                            <span className="font-mono uppercase tracking-wider text-cyan-300/70">
+                              Materia oficial:{' '}
+                            </span>
+                            <span className="text-zinc-200">
+                              {topic.officialCourse}
+                            </span>
+                          </div>
+                        )}
+                        {topic.formationArea && (
+                          <div>
+                            <span className="font-mono uppercase tracking-wider text-cyan-300/70">
+                              Área de formación:{' '}
+                            </span>
+                            <span className="text-zinc-300">
+                              {topic.formationArea}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <p className="mt-2.5 text-xs leading-relaxed text-zinc-300 sm:text-[13px]">
                       {topic.ldswConnection}
                     </p>
                   </section>

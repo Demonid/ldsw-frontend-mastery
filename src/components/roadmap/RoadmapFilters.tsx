@@ -4,9 +4,11 @@ import type { Difficulty, Phase, TopicStatus } from '../../types';
 
 export type StatusFilter = 'all' | TopicStatus;
 export type DifficultyFilter = 'all' | Difficulty;
+export type SemesterFilter = 'all' | number;
 
 export interface RoadmapFiltersState {
   phaseId: string;
+  semester: SemesterFilter;
   status: StatusFilter;
   difficulty: DifficultyFilter;
   query: string;
@@ -39,6 +41,21 @@ const DIFFICULTY_OPTIONS: ReadonlyArray<{
   { value: 'Avanzado', label: 'Avanzado' },
 ];
 
+const SEMESTER_OPTIONS: ReadonlyArray<{
+  value: SemesterFilter;
+  label: string;
+}> = [
+  { value: 'all', label: 'Todos' },
+  { value: 1, label: '1.º' },
+  { value: 2, label: '2.º' },
+  { value: 3, label: '3.º' },
+  { value: 4, label: '4.º' },
+  { value: 5, label: '5.º' },
+  { value: 6, label: '6.º' },
+  { value: 7, label: '7.º' },
+  { value: 8, label: '8.º' },
+];
+
 export function RoadmapFilters({
   phases,
   filters,
@@ -65,7 +82,7 @@ export function RoadmapFilters({
             type="search"
             value={filters.query}
             onChange={(event) => onChange({ query: event.target.value })}
-            placeholder="Buscar por título, resumen o tag..."
+            placeholder="Buscar por título, materia oficial, resumen o tag..."
             aria-label="Buscar temas del mapa de ruta"
             className="w-full rounded-xl border border-subtle bg-elevated py-2 pl-9 pr-9 text-sm text-zinc-100 placeholder:text-zinc-500 transition-colors focus:border-cyan-500/50 focus:outline-none focus:ring-1 focus:ring-cyan-500/30"
           />
@@ -152,6 +169,47 @@ export function RoadmapFilters({
                     />
                   )}
                   <span className="relative z-10">Fase {phase.number}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Filtro de Semestre */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <span className="w-20 shrink-0 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            Semestre
+          </span>
+          <div
+            className="flex flex-wrap gap-1.5"
+            role="group"
+            aria-label="Filtrar por semestre"
+          >
+            {SEMESTER_OPTIONS.map((option) => {
+              const isActive = filters.semester === option.value;
+              return (
+                <button
+                  key={String(option.value)}
+                  type="button"
+                  onClick={() => onChange({ semester: option.value })}
+                  className={`relative rounded-lg px-2.5 py-1.5 font-mono text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'text-white'
+                      : 'text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="roadmapSemesterFilter"
+                      transition={{
+                        type: 'spring',
+                        stiffness: 420,
+                        damping: 32,
+                      }}
+                      className="absolute inset-0 rounded-lg border border-indigo-500/35 bg-indigo-500/15"
+                    />
+                  )}
+                  <span className="relative z-10">{option.label}</span>
                 </button>
               );
             })}

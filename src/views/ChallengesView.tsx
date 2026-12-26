@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Code2, FilterX, Terminal } from 'lucide-react';
+import { Code2, Cpu, Database, FilterX, Terminal } from 'lucide-react';
 import type { UseProgressResult } from '../hooks/useProgress';
 import type { Challenge, ChallengeCategory, MilestoneEvent } from '../types';
 import { ChallengeCard, ChallengeWorkspace } from '../components/challenges';
@@ -23,6 +23,8 @@ const CATEGORY_FILTERS: ReadonlyArray<{ id: CategoryFilter; label: string }> = [
   { id: 'css-layout', label: 'CSS Layout' },
   { id: 'debugging', label: 'Debugging' },
   { id: 'react-ts', label: 'React + TS' },
+  { id: 'backend-db', label: 'Backend & BD' },
+  { id: 'mobile-iot-cloud', label: 'Móvil, IoT & Cloud' },
 ];
 
 const STATUS_FILTERS: ReadonlyArray<{ id: StatusFilter; label: string }> = [
@@ -100,6 +102,8 @@ export function ChallengesView({
       'css-layout': { total: 0, solved: 0 },
       debugging: { total: 0, solved: 0 },
       'react-ts': { total: 0, solved: 0 },
+      'backend-db': { total: 0, solved: 0 },
+      'mobile-iot-cloud': { total: 0, solved: 0 },
     };
 
     for (const challenge of challenges) {
@@ -143,9 +147,9 @@ export function ChallengesView({
               Retos de Código Propio
             </h1>
             <p className="max-w-2xl text-sm leading-relaxed text-zinc-400">
-              Práctica deliberada sin autocompletado mágico: analiza el problema, considera los
-              casos borde, usa pistas progresivas solo si te bloqueas y valida tu dominio antes de
-              continuar.
+              Práctica deliberada en toda la carrera LDSW UDGVirtual (frontend, backend, MySQL,
+              MongoDB, móvil, IoT y cloud): analiza el problema, considera casos borde y valida tu
+              dominio con pistas progresivas solo si te bloqueas.
             </p>
           </div>
 
@@ -202,7 +206,15 @@ export function ChallengesView({
                     className="absolute inset-0 rounded-lg border border-cyan-500/35 bg-cyan-500/15"
                   />
                 )}
-                <span className="relative z-10">{filter.label}</span>
+                <span className="relative z-10 inline-flex items-center gap-1.5">
+                  {filter.id === 'backend-db' && (
+                    <Database className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {filter.id === 'mobile-iot-cloud' && (
+                    <Cpu className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  {filter.label}
+                </span>
                 <span className="relative z-10 font-mono text-[10px] text-zinc-400">
                   {counts.solved}/{counts.total}
                 </span>

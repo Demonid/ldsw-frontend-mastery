@@ -254,7 +254,7 @@ export function SettingsModal({
                     Configuración y Respaldo JSON
                   </h2>
                   <p className="text-xs text-zinc-500">
-                    Todo tu progreso vive en{' '}
+                    LDSW Mastery (UDGVirtual · 8 Semestres · 336 cr.). Todo tu progreso vive en{' '}
                     <span className="font-mono text-zinc-400">localStorage</span>.
                     Exporta o restaura en cualquier momento.
                   </p>

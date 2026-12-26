@@ -1,4 +1,16 @@
-import { CheckCircle2, Circle, Clock, Lightbulb } from 'lucide-react';
+import {
+  Bug,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Code2,
+  Cpu,
+  Database,
+  Layers,
+  LayoutGrid,
+  Lightbulb,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { CHALLENGE_CATEGORY_META } from '../../data';
 import type { Challenge, ChallengeCategory, ChallengeProgress, Difficulty } from '../../types';
 import { Badge } from '../ui';
@@ -21,6 +33,17 @@ const CATEGORY_BADGE: Record<ChallengeCategory, 'cyan' | 'indigo' | 'amber' | 'e
   'css-layout': 'indigo',
   debugging: 'amber',
   'react-ts': 'emerald',
+  'backend-db': 'indigo',
+  'mobile-iot-cloud': 'cyan',
+};
+
+const CATEGORY_ICON: Record<ChallengeCategory, LucideIcon> = {
+  'vanilla-js': Code2,
+  'css-layout': LayoutGrid,
+  debugging: Bug,
+  'react-ts': Layers,
+  'backend-db': Database,
+  'mobile-iot-cloud': Cpu,
 };
 
 export function ChallengeCard({
@@ -30,6 +53,7 @@ export function ChallengeCard({
   onSelect,
 }: ChallengeCardProps) {
   const categoryMeta = CHALLENGE_CATEGORY_META[challenge.category];
+  const CategoryIcon = CATEGORY_ICON[challenge.category];
   const checkedCount = challenge.checklist.reduce(
     (acc, item) => (progress.checkedItems.includes(item.id) ? acc + 1 : acc),
     0,
@@ -75,6 +99,7 @@ export function ChallengeCard({
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <Badge variant={CATEGORY_BADGE[challenge.category]} size="sm">
+              <CategoryIcon className="mr-1 h-3 w-3" aria-hidden="true" />
               {categoryMeta.shortLabel}
             </Badge>
             <Badge variant={DIFFICULTY_BADGE[challenge.difficulty]} size="sm">

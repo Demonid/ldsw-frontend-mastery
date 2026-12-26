@@ -4,7 +4,9 @@ export type ChallengeCategory =
   | 'vanilla-js'
   | 'css-layout'
   | 'debugging'
-  | 'react-ts';
+  | 'react-ts'
+  | 'backend-db'
+  | 'mobile-iot-cloud';
 
 export interface ChallengeChecklistItem {
   id: string;
@@ -20,7 +22,7 @@ export interface Challenge {
   objective: string;
   prompt: string;
   starterCode: string;
-  language: 'javascript' | 'typescript' | 'css' | 'tsx' | 'html';
+  language: 'javascript' | 'typescript' | 'css' | 'tsx' | 'html' | 'sql' | 'json';
   hints: [string, string];
   solutionExplanation: string;
   solutionCode?: string;
